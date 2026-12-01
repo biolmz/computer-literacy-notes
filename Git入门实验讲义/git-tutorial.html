@@ -1,0 +1,1777 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Git 教程 · 从零到日常够用</title>
+<style>
+:root{
+  --bg:#fbfbf9;
+  --panel:#ffffff;
+  --ink:#1b1d21;
+  --ink2:#474d55;
+  --ink3:#79818b;
+  --line:#e4e6ea;
+  --line2:#eef0f3;
+  --accent:#d94f04;
+  --accent2:#b23f02;
+  --accent-soft:#fff3ea;
+  --soft:#f5f6f8;
+  --code:#f7f8fa;
+  --ok:#2f855a;
+  --ok-soft:#e9f7ef;
+  --warn:#b7791f;
+  --warn-soft:#fdf6e3;
+  --danger:#c53030;
+  --danger-soft:#fdeceb;
+  --info:#2b6cb0;
+  --info-soft:#ebf4ff;
+  --sans:"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Code","JetBrains Mono",Consolas,"Courier New",monospace;
+  --radius:10px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font-family:var(--sans);font-size:15.5px;line-height:1.78;
+  -webkit-font-smoothing:antialiased;
+}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+
+/* ---------- topbar ---------- */
+.topbar{
+  position:sticky;top:0;z-index:60;background:rgba(251,251,249,.92);
+  backdrop-filter:blur(10px);border-bottom:1px solid var(--line);
+}
+.tb-in{
+  max-width:1280px;margin:0 auto;padding:0 28px;height:54px;
+  display:flex;align-items:center;gap:14px;
+}
+.logo{font-weight:700;font-size:16px;letter-spacing:.2px}
+.logo .dot{color:var(--accent);margin:0 2px}
+.tb-sub{font-size:12.5px;color:var(--ink3)}
+.prog{flex:1;height:3px;background:var(--line2);border-radius:3px;overflow:hidden;max-width:340px;margin-left:auto}
+.prog i{display:block;height:100%;width:0;background:var(--accent);border-radius:3px;transition:width .12s linear}
+
+/* ---------- layout ---------- */
+.layout{max-width:1280px;margin:0 auto;padding:0 28px;display:grid;grid-template-columns:236px 1fr;gap:44px;align-items:start}
+
+/* ---------- sidebar ---------- */
+.sidebar{position:sticky;top:78px;max-height:calc(100vh - 100px);overflow-y:auto;padding:26px 0 40px;font-size:13.5px}
+.sidebar::-webkit-scrollbar{width:5px}
+.sidebar::-webkit-scrollbar-thumb{background:#d8dbe0;border-radius:4px}
+.toc-t{font-size:11.5px;letter-spacing:1.4px;color:var(--ink3);text-transform:uppercase;margin:0 0 10px 12px;font-weight:600}
+.toc a{
+  display:block;padding:5px 12px;border-radius:6px;color:var(--ink2);
+  border-left:2px solid transparent;line-height:1.5;
+}
+.toc a:hover{background:var(--soft);text-decoration:none;color:var(--ink)}
+.toc a.active{color:var(--accent);background:var(--accent-soft);border-left-color:var(--accent);font-weight:600}
+.toc a .no{color:var(--ink3);font-family:var(--mono);font-size:11.5px;margin-right:7px}
+.toc a.active .no{color:var(--accent)}
+
+/* ---------- main ---------- */
+main{padding:34px 0 90px;min-width:0}
+
+/* ---------- hero ---------- */
+.hero{padding:8px 0 34px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.kicker{
+  display:inline-block;font-size:12px;font-weight:600;letter-spacing:1.2px;
+  color:var(--accent);background:var(--accent-soft);padding:4px 10px;border-radius:20px;margin-bottom:16px;
+}
+.hero h1{font-size:38px;line-height:1.25;margin:0 0 14px;letter-spacing:-.5px;font-weight:750}
+.hero h1 em{font-style:normal;color:var(--accent)}
+.lead{font-size:16.5px;color:var(--ink2);margin:0 0 22px;max-width:760px}
+.badges{display:flex;flex-wrap:wrap;gap:8px}
+.badge{
+  font-size:12.5px;color:var(--ink2);background:var(--panel);border:1px solid var(--line);
+  padding:4px 11px;border-radius:20px;
+}
+.badge b{color:var(--ink);font-weight:600}
+
+/* ---------- headings ---------- */
+h2{
+  font-size:26px;margin:54px 0 16px;letter-spacing:-.3px;font-weight:700;
+  display:flex;align-items:baseline;gap:12px;scroll-margin-top:76px;
+}
+h2 .num{
+  font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:600;
+  background:var(--accent-soft);padding:3px 8px;border-radius:6px;letter-spacing:0;
+  position:relative;top:-3px;
+}
+h3{font-size:18px;margin:32px 0 10px;font-weight:650;color:var(--ink)}
+h4{font-size:15px;margin:24px 0 8px;font-weight:650;color:var(--ink2)}
+p{margin:0 0 14px}
+ul,ol{margin:0 0 14px;padding-left:22px}
+li{margin:5px 0}
+code{
+  font-family:var(--mono);font-size:.88em;background:var(--soft);
+  padding:1.5px 5px;border-radius:4px;color:#a2390a;border:1px solid var(--line2);
+}
+strong{font-weight:650;color:var(--ink)}
+
+/* ---------- code block ---------- */
+.cb{border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;margin:14px 0 18px;background:var(--panel)}
+.cb-h{
+  display:flex;align-items:center;gap:10px;padding:7px 12px;background:var(--soft);
+  border-bottom:1px solid var(--line);font-size:12px;color:var(--ink3);font-family:var(--mono);
+}
+.cb-h .lang{color:var(--accent);font-weight:600}
+.cb-h .fn{color:var(--ink3)}
+.cb-h .cp{
+  margin-left:auto;border:1px solid var(--line);background:var(--panel);color:var(--ink2);
+  font-size:11.5px;padding:2px 9px;border-radius:5px;cursor:pointer;font-family:var(--sans);
+  transition:.15s;
+}
+.cb-h .cp:hover{border-color:var(--accent);color:var(--accent)}
+.cb-h .cp.done{color:var(--ok);border-color:var(--ok)}
+.cb pre{
+  margin:0;padding:14px 16px;overflow-x:auto;background:var(--code);
+  font-family:var(--mono);font-size:13px;line-height:1.72;color:#22252a;tab-size:2;
+}
+.cb pre::-webkit-scrollbar{height:7px}
+.cb pre::-webkit-scrollbar-thumb{background:#d0d4da;border-radius:4px}
+.k{color:#a626a4}
+.s{color:#3f8a3f}
+.n{color:#986801}
+.c{color:#9aa0a8;font-style:italic}
+.f{color:#2f6fd0}
+
+/* ---------- boxes ---------- */
+.box{border-radius:var(--radius);padding:13px 16px;margin:16px 0;border:1px solid;font-size:14.5px}
+.box p:last-child{margin-bottom:0}
+.box .bt{font-weight:650;font-size:13px;letter-spacing:.4px;margin-bottom:4px;display:block}
+.box-tip{background:var(--ok-soft);border-color:#c3e6d1;color:#22543d}
+.box-tip .bt{color:#22543d}
+.box-warn{background:var(--warn-soft);border-color:#f0e0b0;color:#744210}
+.box-warn .bt{color:#744210}
+.box-danger{background:var(--danger-soft);border-color:#f5c6c2;color:#822727}
+.box-danger .bt{color:#822727}
+.box-info{background:var(--info-soft);border-color:#c8dffa;color:#1e4e8c}
+.box-info .bt{color:#1e4e8c}
+.box-note{background:var(--soft);border-color:var(--line);color:var(--ink2)}
+.box-note .bt{color:var(--ink)}
+
+/* ---------- tables ---------- */
+.tw{overflow-x:auto;margin:16px 0 20px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:14px;min-width:520px}
+th{
+  text-align:left;padding:10px 14px;background:var(--soft);font-weight:650;
+  color:var(--ink);border-bottom:1px solid var(--line);font-size:13px;white-space:nowrap;
+}
+td{padding:9px 14px;border-bottom:1px solid var(--line2);color:var(--ink2);vertical-align:top}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:#fcfcfd}
+td code{white-space:nowrap}
+
+/* ---------- steps ---------- */
+ol.steps{list-style:none;counter-reset:s;padding-left:0;margin:16px 0}
+ol.steps>li{
+  counter-increment:s;position:relative;padding-left:38px;margin:16px 0;
+}
+ol.steps>li::before{
+  content:counter(s);position:absolute;left:0;top:1px;width:24px;height:24px;
+  background:var(--accent);color:#fff;border-radius:50%;font-size:12.5px;font-weight:700;
+  display:flex;align-items:center;justify-content:center;font-family:var(--mono);
+}
+ol.steps>li>.st{font-weight:650;color:var(--ink);display:block;margin-bottom:2px}
+
+/* ---------- flow bar ---------- */
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:18px 0;font-size:13.5px}
+.flow .fs{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:6px 12px;color:var(--ink2)}
+.flow .fs b{color:var(--ink);font-family:var(--mono);font-size:12.5px}
+.flow .ar{color:var(--ink3);font-size:15px}
+
+/* ---------- compare ---------- */
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0}
+.cmp>div{border-radius:var(--radius);padding:14px 16px;border:1px solid;font-size:14px}
+.cmp .old{background:var(--danger-soft);border-color:#f2cdc9}
+.cmp .new{background:var(--ok-soft);border-color:#c3e6d1}
+.cmp .ch{font-weight:650;font-size:13px;margin-bottom:6px;letter-spacing:.3px}
+.cmp .old .ch{color:#822727}
+.cmp .new .ch{color:#22543d}
+.cmp p{margin:0 0 6px}
+.cmp p:last-child{margin:0}
+/* 并列方案：中性配色，不分对错 */
+.cmp.alt>div{background:var(--soft);border-color:var(--line)}
+.cmp.alt .ch{color:var(--ink)}
+
+/* ---------- figure ---------- */
+.fig{margin:22px 0 26px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px 16px 12px;overflow-x:auto}
+.fig svg{display:block;margin:0 auto;max-width:100%;height:auto}
+.fig figcaption{font-size:12.5px;color:var(--ink3);text-align:center;margin-top:10px;padding:0 8px}
+
+/* ---------- cards ---------- */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:18px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
+.card .ct{font-weight:650;font-size:14px;margin-bottom:5px;display:flex;align-items:center;gap:7px}
+.card .ct .ic{color:var(--accent);font-family:var(--mono);font-size:13px}
+.card p{font-size:13.5px;color:var(--ink2);margin:0}
+
+/* ---------- kbd ---------- */
+kbd{
+  font-family:var(--mono);font-size:11.5px;background:var(--panel);border:1px solid var(--line);
+  border-bottom-width:2px;border-radius:4px;padding:1px 5px;color:var(--ink2);
+}
+
+/* ---------- chapnav ---------- */
+.chapnav{display:flex;justify-content:space-between;gap:12px;margin:56px 0 0;padding-top:22px;border-top:1px solid var(--line);font-size:13.5px}
+.chapnav a{color:var(--ink2)}
+.chapnav a:hover{color:var(--accent);text-decoration:none}
+
+/* ---------- footer ---------- */
+.footer{margin-top:40px;padding-top:20px;border-top:1px solid var(--line);font-size:12.5px;color:var(--ink3)}
+
+/* ---------- totop ---------- */
+#totop{
+  position:fixed;right:26px;bottom:26px;width:38px;height:38px;border-radius:50%;
+  border:1px solid var(--line);background:var(--panel);color:var(--ink2);cursor:pointer;
+  font-size:15px;display:none;z-index:70;box-shadow:0 2px 10px rgba(0,0,0,.06);
+}
+#totop:hover{color:var(--accent);border-color:var(--accent)}
+#totop.on{display:block}
+
+/* ---------- responsive ---------- */
+@media(max-width:980px){
+  .layout{grid-template-columns:1fr;gap:0;padding:0 18px}
+  .sidebar{display:none;position:fixed;top:54px;left:0;right:0;bottom:0;background:var(--bg);z-index:55;
+    padding:18px 20px;max-height:none;border-bottom:1px solid var(--line)}
+  .sidebar.open{display:block}
+  .hero h1{font-size:29px}
+  h2{font-size:22px}
+  .cmp{grid-template-columns:1fr}
+  main{padding-top:22px}
+}
+#menubtn{display:none}
+@media(max-width:980px){#menubtn{display:block;margin-left:auto;background:none;border:1px solid var(--line);
+  border-radius:6px;padding:4px 10px;font-size:12.5px;color:var(--ink2);cursor:pointer}
+  .prog{display:none}}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="tb-in">
+    <span class="logo">Git<span class="dot">·</span>教程</span>
+    <span class="tb-sub">单文件 · 离线可读 · 中文</span>
+    <button id="menubtn">目录</button>
+    <div class="prog"><i id="progress"></i></div>
+  </div>
+</div>
+
+<div class="layout">
+<aside class="sidebar">
+  <p class="toc-t">目录</p>
+  <nav class="toc">
+    <a href="#ch0"><span class="no">00</span>怎么用这本教程</a>
+    <a href="#ch1"><span class="no">01</span>Git 解决了什么问题</a>
+    <a href="#ch2"><span class="no">02</span>四个区域与提交图谱</a>
+    <a href="#ch3"><span class="no">03</span>安装与首次配置</a>
+    <a href="#ch4"><span class="no">04</span>第一个仓库</a>
+    <a href="#ch5"><span class="no">05</span>日常循环</a>
+    <a href="#ch6"><span class="no">06</span>分支：并行干活</a>
+    <a href="#ch7"><span class="no">07</span>远程仓库与协作</a>
+    <a href="#ch8"><span class="no">08</span>撤销与后悔药</a>
+    <a href="#ch9"><span class="no">09</span>冲突怎么解决</a>
+    <a href="#ch10"><span class="no">10</span>忽略文件与提交规范</a>
+    <a href="#ch11"><span class="no">11</span>进阶工具箱</a>
+    <a href="#ch12"><span class="no">12</span>故障排查与速查</a>
+  </nav>
+</aside>
+
+<main>
+  <div class="hero">
+    <span class="kicker">零基础 · 可照做</span>
+    <h1>Git：把「改坏了怎么办」<em>变成</em>「一条命令退回去」</h1>
+    <p class="lead">这本教程只讲一件事：让你能独立管住一个项目的每一次改动。从安装、第一个仓库，到分支、协作、冲突和救命的撤销命令，全部配真实可敲的命令。读完你已经覆盖 95% 的日常场景。</p>
+    <div class="badges">
+      <span class="badge"><b>13</b> 章</span>
+      <span class="badge"><b>60+</b> 条命令</span>
+      <span class="badge"><b>5</b> 张原理图</span>
+      <span class="badge"><b>故障排查表</b>收尾</span>
+      <span class="badge">Windows / macOS / Linux 通用</span>
+    </div>
+  </div>
+
+  <h2 id="ch0"><span class="num">00</span>怎么用这本教程</h2>
+
+  <p>这不是一本"命令字典"。字典你随时可以查，但查字典的人通常不知道自己该查什么。<strong>这本教程的目标是让你脑子里有一张图</strong>——知道文件在哪个位置、命令动了哪一层，剩下的查文档就行。</p>
+
+  <h3>建议的阅读顺序</h3>
+  <div class="flow">
+    <span class="fs"><b>01</b> 读原理</span><span class="ar">→</span>
+    <span class="fs"><b>03</b> 装好配好</span><span class="ar">→</span>
+    <span class="fs"><b>04</b> 亲手建一个仓库</span><span class="ar">→</span>
+    <span class="fs"><b>05</b> 练熟日常循环</span><span class="ar">→</span>
+    <span class="fs"><b>06/07</b> 分支与远程</span><span class="ar">→</span>
+    <span class="fs"><b>08</b> 撤销（重点）</span>
+  </div>
+  <p>第 09–11 章可以按需跳读。<strong>第 12 章的故障排查表建议现在就扫一眼</strong>，出问题时你会想起它存在。</p>
+
+  <h3>三条安全底线</h3>
+  <div class="cards">
+    <div class="card">
+      <div class="ct"><span class="ic">01</span>先备份，再折腾</div>
+      <p>第一次在新的仓库里跑不熟悉的命令前，把整个文件夹复制一份。Git 很安全，但你的手不一定。</p>
+    </div>
+    <div class="card">
+      <div class="ct"><span class="ic">02</span>不认识 <code>--force</code></div>
+      <p>带 force / hard 的命令会真的删数据。看到它们先停三秒，读完第 08 章再说。</p>
+    </div>
+    <div class="card">
+      <div class="ct"><span class="ic">03</span>提交前先 <code>status</code></div>
+      <p><code>git status</code> 永远免费、永远安全。它是你和仓库之间的对话窗口。</p>
+    </div>
+  </div>
+
+  <div class="box box-note">
+    <span class="bt">术语约定</span>
+    <p>「<strong>仓库</strong>」指一个被 Git 管理的项目文件夹（里面有一个隐藏的 <code>.git</code> 目录）。「<strong>提交</strong>」commit，指一次带说明的历史快照。「<strong>暂存</strong>」stage，指把改动放进下一次提交的候选区。这三个词会贯穿全文。</p>
+  </div>
+
+  <h2 id="ch1"><span class="num">01</span>Git 解决了什么问题</h2>
+
+  <p>先说人话。你有没有过这样的文件夹：</p>
+
+  <div class="cb">
+    <div class="cb-h"><span class="lang">text</span><span class="fn">你大概见过的东西</span></div>
+<pre data-nohl>毕业论文_最终版.docx
+毕业论文_最终版2.docx
+毕业论文_最终版2_真的最终.docx
+毕业论文_最终版2_真的最终_导师改过.docx
+毕业论文_最终版2_真的最终_导师改过_备份.docx</pre>
+  </div>
+
+  <p>问题不在于文件太多，而在于<strong>你脑子里记不住哪个是哪个</strong>。三周后你打开"真的最终_导师改过"，完全不记得改了什么，也不敢删别的。这就是没有版本控制的代价：<strong>历史信息全靠文件名和人脑硬扛</strong>。</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 660 230" role="img" aria-label="文件副本法与 Git 快照法的对比">
+      <text x="0" y="14" font-family="var(--sans)" font-size="12.5" font-weight="700" fill="#822727">文件副本法</text>
+      <rect x="0" y="26" width="300" height="176" rx="8" fill="#fdeceb" stroke="#f2cdc9"/>
+      <g font-family="var(--mono)" font-size="10.5" fill="#822727">
+        <rect x="14" y="40" width="150" height="26" rx="4" fill="#fff" stroke="#f2cdc9"/>
+        <text x="22" y="57">论文_最终.docx</text>
+        <rect x="34" y="74" width="150" height="26" rx="4" fill="#fff" stroke="#f2cdc9"/>
+        <text x="42" y="91">论文_最终2.docx</text>
+        <rect x="54" y="108" width="176" height="26" rx="4" fill="#fff" stroke="#f2cdc9"/>
+        <text x="62" y="125">论文_最终2_真的.docx</text>
+        <rect x="74" y="142" width="200" height="26" rx="4" fill="#fff" stroke="#f2cdc9"/>
+        <text x="82" y="159">..._导师改过_备份.docx</text>
+      </g>
+      <text x="14" y="190" font-family="var(--sans)" font-size="10.5" fill="#9b2c2c">✕ 不知道改了什么</text>
+      <text x="160" y="190" font-family="var(--sans)" font-size="10.5" fill="#9b2c2c">✕ 不敢删</text>
+
+      <text x="356" y="14" font-family="var(--sans)" font-size="12.5" font-weight="700" fill="#22543d">Git 快照法</text>
+      <rect x="356" y="26" width="304" height="176" rx="8" fill="#e9f7ef" stroke="#c3e6d1"/>
+      <line x1="384" y1="56" x2="636" y2="56" stroke="#a8d5bb" stroke-width="1.5"/>
+      <g font-family="var(--mono)" font-size="10" fill="#fff">
+        <circle cx="404" cy="56" r="13" fill="#2f855a"/><text x="400" y="60">c1</text>
+        <circle cx="474" cy="56" r="13" fill="#2f855a"/><text x="470" y="60">c2</text>
+        <circle cx="544" cy="56" r="13" fill="#2f855a"/><text x="540" y="60">c3</text>
+        <circle cx="614" cy="56" r="13" fill="#d94f04"/><text x="610" y="60">c4</text>
+      </g>
+      <g font-family="var(--sans)" font-size="9.5" fill="#22543d" text-anchor="middle">
+        <text x="404" y="84">建项目</text>
+        <text x="474" y="84">加引言</text>
+        <text x="544" y="84">改方法</text>
+        <text x="614" y="84">导师批注</text>
+      </g>
+      <rect x="378" y="100" width="256" height="52" rx="5" fill="#fff" stroke="#c3e6d1"/>
+      <text x="388" y="118" font-family="var(--mono)" font-size="10" fill="#22543d">$ git diff c2 c4</text>
+      <text x="388" y="134" font-family="var(--sans)" font-size="10" fill="#2f855a">→ 精确列出第 2 次到第 4 次改了什么</text>
+      <rect x="378" y="160" width="256" height="30" rx="5" fill="#fff" stroke="#c3e6d1"/>
+      <text x="388" y="179" font-family="var(--mono)" font-size="10" fill="#22543d">$ git checkout c2</text>
+      <text x="520" y="179" font-family="var(--sans)" font-size="10" fill="#2f855a">← 瞬间回到第 2 次</text>
+    </svg>
+    <figcaption>左边是文件名备份，右边是 Git：每次提交都是一个带说明的完整快照，可比较、可回退</figcaption>
+  </figure>
+
+  <p>Git 做的事很简单：<strong>每当你觉得"这一步值得记下来"，就按下快门，拍一张整个项目的快照，并附一句话说明</strong>。之后你永远可以：</p>
+
+  <ul>
+    <li>看任意两次快照之间改了什么（不是猜，是精确到行）</li>
+    <li>一条命令回到任意一张快照</li>
+    <li>在不动主线的同时开一条平行线试新想法，失败就扔掉</li>
+    <li>和别人同时改一个项目而不互相覆盖文件</li>
+  </ul>
+
+  <div class="box box-tip">
+    <span class="bt">一句话记住 Git 的定位</span>
+    <p>Git 不备份"文件内容"，它备份"整个项目的状态"，并且这些状态连成一张有向图。所以它比网盘厉害的地方不是存得多，而是<strong>知道每个状态是怎么来的</strong>。</p>
+  </div>
+
+  <h3>Git 和 GitHub 不是一回事</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>名字</th><th>是什么</th><th>打个比方</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Git</strong></td><td>装在你电脑上的版本控制<strong>软件</strong>，离线可用</td><td>你手机里的相机</td></tr>
+        <tr><td><strong>GitHub / Gitee / GitLab</strong></td><td>存放 Git 仓库的<strong>网站</strong>，用来同步和协作</td><td>相册云备份</td></tr>
+        <tr><td><strong>仓库（repo）</strong></td><td>被 Git 管理的一个文件夹</td><td>一本相册</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>你能用 Git 完全不上网，一辈子不碰 GitHub 也照样能管版本。<strong>远程仓库是可选的加分项</strong>，不是必需品。</p>
+
+  <h2 id="ch2"><span class="num">02</span>四个区域与提交图谱</h2>
+
+  <p>初学者 90% 的困惑来自一件事：<strong>搞不清文件到底在哪个位置</strong>。为什么我改了文件 <code>git status</code> 没反应？为什么我 <code>add</code> 了还要 <code>commit</code>？因为 Git 的文件有四个安放处，每个处都不一样。</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 680 300" role="img" aria-label="Git 的四个区域：工作区、暂存区、本地仓库、远程仓库">
+      <defs>
+        <marker id="ar1" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto">
+          <path d="M0,0 L7,3.2 L0,6.4 z" fill="#d94f04"/>
+        </marker>
+        <marker id="ar2" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto">
+          <path d="M0,0 L7,3.2 L0,6.4 z" fill="#8a919a"/>
+        </marker>
+      </defs>
+
+      <!-- zone boxes -->
+      <rect x="2" y="46" width="132" height="104" rx="8" fill="#fff" stroke="#e4e6ea" stroke-width="1.5"/>
+      <text x="68" y="70" text-anchor="middle" font-family="var(--sans)" font-size="13" font-weight="700" fill="#1b1d21">工作区</text>
+      <text x="68" y="88" text-anchor="middle" font-family="var(--sans)" font-size="10.5" fill="#79818b">Working Dir</text>
+      <text x="68" y="112" text-anchor="middle" font-family="var(--sans)" font-size="10.5" fill="#474d55">你眼前的文件夹</text>
+      <text x="68" y="130" text-anchor="middle" font-family="var(--mono)" font-size="9.5" fill="#d94f04">正在编辑的文件</text>
+
+      <rect x="184" y="46" width="132" height="104" rx="8" fill="#fff" stroke="#e4e6ea" stroke-width="1.5"/>
+      <text x="250" y="70" text-anchor="middle" font-family="var(--sans)" font-size="13" font-weight="700" fill="#1b1d21">暂存区</text>
+      <text x="250" y="88" text-anchor="middle" font-family="var(--sans)" font-size="10.5" fill="#79818b">Index / Stage</text>
+      <text x="250" y="112" text-anchor="middle" font-family="var(--sans)" font-size="10.5" fill="#474d55">下一次提交的候选</text>
+      <text x="250" y="130" text-anchor="middle" font-family="var(--mono)" font-size="9.5" fill="#d94f04">git add 过的内容</text>
+
+      <rect x="366" y="46" width="132" height="104" rx="8" fill="#fff" stroke="#e4e6ea" stroke-width="1.5"/>
+      <text x="432" y="70" text-anchor="middle" font-family="var(--sans)" font-size="13" font-weight="700" fill="#1b1d21">本地仓库</text>
+      <text x="432" y="88" text-anchor="middle" font-family="var(--sans)" font-size="10.5" fill="#79818b">.git 目录</text>
+      <text x="432" y="112" text-anchor="middle" font-family="var(--sans)" font-size="10.5" fill="#474d55">历史快照全在这</text>
+      <text x="432" y="130" text-anchor="middle" font-family="var(--mono)" font-size="9.5" fill="#d94f04">git commit 过的</text>
+
+      <rect x="548" y="46" width="132" height="104" rx="8" fill="#fbf9f5" stroke="#e8e0d0" stroke-width="1.5" stroke-dasharray="5 3"/>
+      <text x="614" y="70" text-anchor="middle" font-family="var(--sans)" font-size="13" font-weight="700" fill="#1b1d21">远程仓库</text>
+      <text x="614" y="88" text-anchor="middle" font-family="var(--sans)" font-size="10.5" fill="#79818b">GitHub / Gitee</text>
+      <text x="614" y="112" text-anchor="middle" font-family="var(--sans)" font-size="10.5" fill="#474d55">别人的电脑上</text>
+      <text x="614" y="130" text-anchor="middle" font-family="var(--mono)" font-size="9.5" fill="#b7791f">可选，不是必需</text>
+
+      <!-- arrows forward -->
+      <line x1="140" y1="86" x2="178" y2="86" stroke="#d94f04" stroke-width="1.6" marker-end="url(#ar1)"/>
+      <line x1="322" y1="86" x2="360" y2="86" stroke="#d94f04" stroke-width="1.6" marker-end="url(#ar1)"/>
+      <line x1="504" y1="86" x2="542" y2="86" stroke="#d94f04" stroke-width="1.6" marker-end="url(#ar1)"/>
+
+      <!-- command labels -->
+      <text x="159" y="78" text-anchor="middle" font-family="var(--mono)" font-size="9" fill="#d94f04">add</text>
+      <text x="341" y="78" text-anchor="middle" font-family="var(--mono)" font-size="9" fill="#d94f04">commit</text>
+      <text x="523" y="78" text-anchor="middle" font-family="var(--mono)" font-size="9" fill="#d94f04">push</text>
+
+      <!-- reverse arrows -->
+      <line x1="542" y1="116" x2="504" y2="116" stroke="#8a919a" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#ar2)"/>
+      <line x1="360" y1="116" x2="322" y2="116" stroke="#8a919a" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#ar2)"/>
+      <line x1="178" y1="116" x2="140" y2="116" stroke="#8a919a" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#ar2)"/>
+
+      <text x="523" y="134" text-anchor="middle" font-family="var(--mono)" font-size="9" fill="#8a919a">pull</text>
+      <text x="341" y="134" text-anchor="middle" font-family="var(--mono)" font-size="9" fill="#8a919a">reset</text>
+      <text x="159" y="134" text-anchor="middle" font-family="var(--mono)" font-size="9" fill="#8a919a">restore</text>
+
+      <line x1="2" y1="152" x2="680" y2="152" stroke="#eef0f3" stroke-width="1"/>
+      <text x="2" y="178" font-family="var(--sans)" font-size="11.5" font-weight="700" fill="#474d55">三个高频困惑，一次说清</text>
+
+      <text x="2" y="202" font-family="var(--sans)" font-size="11" fill="#474d55">① 改了文件 <tspan font-family="var(--mono)" fill="#d94f04">status</tspan> 有红字，但 <tspan font-family="var(--mono)" fill="#d94f04">commit</tspan> 没带上 → 忘了 <tspan font-family="var(--mono)" fill="#d94f04">add</tspan>，改动还在工作区。</text>
+      <text x="2" y="224" font-family="var(--sans)" font-size="11" fill="#474d55">② <tspan font-family="var(--mono)" fill="#d94f04">add</tspan> 了以后又改了文件 → 暂存区里是旧内容，再 <tspan font-family="var(--mono)" fill="#d94f04">add</tspan> 一次即可。</text>
+      <text x="2" y="246" font-family="var(--sans)" font-size="11" fill="#474d55">③ <tspan font-family="var(--mono)" fill="#d94f04">commit</tspan> 之后以为同事能看到 → 还在本地，得 <tspan font-family="var(--mono)" fill="#d94f04">push</tspan> 上去。</text>
+
+      <rect x="2" y="264" width="678" height="30" rx="6" fill="#f5f6f8"/>
+      <text x="12" y="283" font-family="var(--sans)" font-size="11" fill="#1b1d21">记住这条链：<tspan font-weight="700" fill="#d94f04">改 → </tspan><tspan font-family="var(--mono)" font-weight="700" fill="#d94f04">add → commit → push</tspan>　绝大多数"我的代码丢了"都发生在链条断在某一环。</text>
+    </svg>
+    <figcaption>四个区域与它们之间的单向/反向操作。虚线箭头是"取回"，实线箭头是"送出"</figcaption>
+  </figure>
+
+  <h3>提交图谱：为什么 Git 是「图」不是「列表」</h3>
+
+  <p>每张快照（commit）都知道自己上一张是谁，于是它们串成一条链。但 Git 允许从任意一张快照分叉。<strong>分出来的这条线就叫分支</strong>。所以历史的真实形状是一张图：</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 660 250" role="img" aria-label="Git 提交图谱：主分支与功能分支分叉后再合并">
+      <!-- lanes -->
+      <text x="0" y="58" font-family="var(--mono)" font-size="11" fill="#d94f04" font-weight="700">main</text>
+      <text x="0" y="138" font-family="var(--mono)" font-size="11" fill="#2b6cb0" font-weight="700">feature</text>
+      <line x1="62" y1="54" x2="600" y2="54" stroke="#e4e6ea" stroke-width="1.5"/>
+      <line x1="62" y1="134" x2="600" y2="134" stroke="#e4e6ea" stroke-width="1.5"/>
+
+      <!-- commits -->
+      <circle cx="78" cy="54" r="14" fill="#fff" stroke="#d94f04" stroke-width="2.2"/>
+      <text x="78" y="58" text-anchor="middle" font-family="var(--mono)" font-size="9.5" fill="#d94f04">A</text>
+      <circle cx="160" cy="54" r="14" fill="#fff" stroke="#d94f04" stroke-width="2.2"/>
+      <text x="160" y="58" text-anchor="middle" font-family="var(--mono)" font-size="9.5" fill="#d94f04">B</text>
+      <circle cx="242" cy="54" r="14" fill="#fff" stroke="#d94f04" stroke-width="2.2"/>
+      <text x="242" y="58" text-anchor="middle" font-family="var(--mono)" font-size="9.5" fill="#d94f04">C</text>
+
+      <circle cx="324" cy="134" r="14" fill="#fff" stroke="#2b6cb0" stroke-width="2.2"/>
+      <text x="324" y="138" text-anchor="middle" font-family="var(--mono)" font-size="9.5" fill="#2b6cb0">D</text>
+      <circle cx="406" cy="134" r="14" fill="#fff" stroke="#2b6cb0" stroke-width="2.2"/>
+      <text x="406" y="138" text-anchor="middle" font-family="var(--mono)" font-size="9.5" fill="#2b6cb0">E</text>
+
+      <circle cx="488" cy="54" r="14" fill="#fff" stroke="#d94f04" stroke-width="2.2"/>
+      <text x="488" y="58" text-anchor="middle" font-family="var(--mono)" font-size="9.5" fill="#d94f04">F</text>
+      <circle cx="570" cy="54" r="14" fill="#2f855a"/>
+      <text x="570" y="58" text-anchor="middle" font-family="var(--mono)" font-size="9.5" fill="#fff">M</text>
+
+      <!-- branch off -->
+      <path d="M242,68 C250,110 290,134 308,134" fill="none" stroke="#8a919a" stroke-width="1.6" stroke-dasharray="4 3"/>
+      <!-- merge back -->
+      <path d="M420,134 C450,134 462,80 474,68" fill="none" stroke="#8a919a" stroke-width="1.6" stroke-dasharray="4 3"/>
+
+      <text x="312" y="108" font-family="var(--mono)" font-size="9" fill="#79818b">git switch -c</text>
+      <text x="496" y="108" font-family="var(--mono)" font-size="9" fill="#79818b">git merge</text>
+
+      <!-- labels -->
+      <g font-family="var(--sans)" font-size="9.5" fill="#79818b" text-anchor="middle">
+        <text x="78" y="84">初始化</text>
+        <text x="160" y="84">首页</text>
+        <text x="242" y="84">分叉点</text>
+        <text x="324" y="164">写新功能</text>
+        <text x="406" y="164">继续改</text>
+        <text x="488" y="84" text-anchor="start">主线别的活</text>
+        <text x="570" y="84">合并完成</text>
+      </g>
+
+      <rect x="62" y="196" width="516" height="44" rx="6" fill="#f5f6f8"/>
+      <text x="74" y="214" font-family="var(--sans)" font-size="10.5" fill="#1b1d21">D、E 是在 feature 分支上做的，完全不影响 A B C；M 是合并提交，同时拥有 F 和 E 两个父节点。</text>
+      <text x="74" y="231" font-family="var(--sans)" font-size="10.5" fill="#79818b">正因为它是一张图，所以「回到某个状态」才有确切含义，「把两条线合起来」才可能自动化。</text>
+    </svg>
+    <figcaption>一条主线分出一个 feature 分支，做完再合并回来。这张图建议记下来，它是理解 Git 的关键</figcaption>
+  </figure>
+
+  <p>这里有个反直觉但很重要的点：<strong>分支在 Git 里几乎不花任何代价</strong>。新建一个分支就是新建一个 41 字节的指针文件。所以"为了一个改动开一个分支"在 Git 里是完全正常的做法，不是大动作。</p>
+
+  <div class="box box-info">
+    <span class="bt">HEAD 是什么</span>
+    <p><code>HEAD</code> 是一个指针，指向<strong>你当前在哪个分支上</strong>。你 <code>git switch</code> 切换分支，本质是让 HEAD 指向别处，然后把工作区的文件换成那个分支的样子。理解这一点，后面 <code>detached HEAD</code> 之类的怪状态就不会吓到你。</p>
+  </div>
+
+  <h2 id="ch3"><span class="num">03</span>安装与首次配置</h2>
+
+  <p>三行以内装完，但配置这一步很多人跳过，然后在第一次提交时被卡住。</p>
+
+  <h3>安装</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>系统</th><th>做法</th><th>验证</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>Windows</strong></td>
+          <td>去 <a href="https://git-scm.com/download/win" target="_blank" rel="noopener">git-scm.com</a> 下载 64 位安装包。安装时只有一处需要留意：默认编辑器那一步会问你用哪个，选 <strong>VS Code</strong> 或 <strong>Notepad++</strong>；如果都没有，选 <strong>Nano</strong>。千万别留 Vim。</td>
+          <td><code>git --version</code></td>
+        </tr>
+        <tr>
+          <td><strong>macOS</strong></td>
+          <td>终端执行 <code>git --version</code>，没装会提示你装 Xcode 命令行工具，点同意即可。</td>
+          <td><code>git --version</code></td>
+        </tr>
+        <tr>
+          <td><strong>Ubuntu / Debian</strong></td>
+          <td><code>sudo apt update &amp;&amp; sudo apt install git</code></td>
+          <td><code>git --version</code></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p>看到类似 <code>git version 2.43.0</code> 就是装好了。版本号大于 2.23 就够用，本教程所有命令都兼容。</p>
+
+  <div class="box box-warn">
+    <span class="bt">Windows 用户注意</span>
+    <p>安装完会多出两个程序：<strong>Git Bash</strong> 和 <strong>Git CMD</strong>。本教程的命令在 Git Bash 里可以直接用（它认 Linux 风格的路径和引号）。如果你在 PowerShell 里敲，绝大多数命令也通用，只有涉及路径的地方要注意反斜杠。建议统一用 <strong>Git Bash</strong>。</p>
+  </div>
+
+  <h3>四行配置，一次做完</h3>
+  <p>打开终端（Windows 用 Git Bash），逐行敲：</p>
+
+  <div class="cb">
+    <div class="cb-h"><span class="lang">bash</span><span class="fn">首次配置</span><button class="cp">复制</button></div>
+<pre><span class="c"># 1. 你的名字 —— 会写进每一条提交记录，别人能看见</span>
+git config --global user.name <span class="s">"Your Name"</span>
+
+<span class="c"># 2. 你的邮箱 —— 建议和 GitHub / Gitee 账号一致</span>
+git config --global user.email <span class="s">"you@example.com"</span>
+
+<span class="c"># 3. 默认分支名改叫 main（GitHub 的默认叫法，避免每次都要改名）</span>
+git config --global init.defaultBranch main
+
+<span class="c"># 4. 处理换行符：Windows 用这个，macOS/Linux 用 input</span>
+git config --global core.autocrlf <span class="k">true</span></pre>
+  </div>
+
+  <h4>再补三条提升舒适度的</h4>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">bash</span><span class="fn">可选但很值</span><button class="cp">复制</button></div>
+<pre><span class="c"># 让 git log 一行一条、带颜色和分支图，比默认排版好读十倍</span>
+git config --global alias.lg <span class="s">"log --oneline --graph --decorate --all"</span>
+
+<span class="c"># 中文文件名不要被显示成 \344\270\255 这种转义</span>
+git config --global core.quotepath <span class="k">false</span>
+
+<span class="c"># 记住密码，免得每次 push 都输</span>
+git config --global credential.helper store</pre>
+  </div>
+
+  <p>配完用这条确认：</p>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">bash</span><span class="fn">查看当前所有配置</span><button class="cp">复制</button></div>
+<pre>git config --global --list</pre>
+  </div>
+
+  <div class="box box-danger">
+    <span class="bt">别用中文和空格做名字</span>
+    <p><code>user.name</code> 里的名字会出现在每一次提交里。用拼音或英文名，不要写特殊符号。邮箱写错的后果是 GitHub 无法把你的提交归属到你的账号，头像旁边不会有你的名字——这个错误后来很难改。</p>
+  </div>
+
+  <h2 id="ch4"><span class="num">04</span>第一个仓库</h2>
+
+  <p>现在真刀真枪。打开终端，找一个空文件夹，跟着做。</p>
+
+  <ol class="steps">
+    <li>
+      <span class="st">建目录并进入</span>
+      <div class="cb">
+        <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>mkdir my-first-repo
+<span class="k">cd</span> my-first-repo</pre>
+      </div>
+    </li>
+    <li>
+      <span class="st">初始化仓库</span>
+      <div class="cb">
+        <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git init</pre>
+      </div>
+      <p>输出 <code>Initialized empty Git repository in .../.git/</code> 就成了。此刻文件夹里多了一个隐藏目录 <code>.git</code>，<strong>所有历史都存在里面，删了它仓库就没了</strong>。</p>
+    </li>
+    <li>
+      <span class="st">看状态</span>
+      <div class="cb">
+        <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git status</pre>
+      </div>
+      <p>会显示 <code>On branch main</code> 和 <code>No commits yet</code>。这是你最常敲的命令，没有之一。</p>
+    </li>
+    <li>
+      <span class="st">写个文件</span>
+      <p>新建 <code>readme.txt</code>，随便写一句话存进去。然后再 <code>git status</code>，你会看到它出现在 <code>Untracked files</code> 里（红色）。</p>
+      <div class="box box-note">
+        <span class="bt">"未跟踪"是什么意思</span>
+        <p>Git 看见了新文件，但还没把它纳入管理。未跟踪的文件不会进提交，也不会被 Git 记住任何历史。</p>
+      </div>
+    </li>
+    <li>
+      <span class="st">加入暂存区</span>
+      <div class="cb">
+        <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git add readme.txt
+git status</pre>
+      </div>
+      <p>红色变成绿色，出现在 <code>Changes to be committed</code> 下面。这一步的语义是：<strong>我确认这个改动要进下一次快照</strong>。</p>
+    </li>
+    <li>
+      <span class="st">提交</span>
+      <div class="cb">
+        <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git commit -m <span class="s">"第一次提交：添加 readme"</span></pre>
+      </div>
+      <p>看到 <code>1 file changed, 1 insertion(+)</code> 就成功了。<strong>这一瞬间，你的项目有了第一个不可改变的历史节点。</strong></p>
+    </li>
+    <li>
+      <span class="st">看历史</span>
+      <div class="cb">
+        <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git log
+git log --oneline        <span class="c"># 一行一条，更好读</span></pre>
+      </div>
+      <p>你会看到提交哈希（那串 40 位十六进制）、作者、时间、说明。哈希是这个快照的<strong>唯一身份证</strong>，前 7 位就够用。</p>
+    </li>
+  </ol>
+
+  <div class="box box-tip">
+    <span class="bt">到这里你已经掌握了 Git 的核心循环</span>
+    <p>改文件 → <code>status</code> 看 → <code>add</code> → <code>commit</code>。后面所有内容都是这条循环的扩展：分支是"在不同地方循环"，远程是"把循环同步给别人"，撤销是"循环走歪了怎么退"。</p>
+  </div>
+
+  <h3>两种建仓库的方式</h3>
+  <div class="cmp alt">
+    <div>
+      <div class="ch">方式 A：从零开始（上面做的）</div>
+      <p><code>git init</code> → 建一个全新的空仓库 → 自己加文件。</p>
+      <p>适合：自己新开的项目。</p>
+    </div>
+    <div>
+      <div class="ch">方式 B：把已有项目纳入 Git</div>
+      <p>在项目文件夹里直接 <code>git init</code> → <code>git add .</code> → <code>git commit -m "初始版本"</code>。</p>
+      <p>适合：你写了一半的项目，或者一份需要跟踪的文档集。</p>
+    </div>
+  </div>
+
+  <p>方式 B 有两个小坑。第一，<strong>先把不该进仓库的东西排除掉再 <code>add .</code></strong>（见第 10 章的 <code>.gitignore</code>），否则你可能一口气提交几百 MB 的缓存文件。第二，确认文件夹里没有密钥、密码、身份证照片这类东西。</p>
+
+  <div class="box box-warn">
+    <span class="bt">子文件夹里如果有别的 Git 仓库</span>
+    <p>如果项目里包含一个自带 <code>.git</code> 的子目录，Git 会把它当成 <strong>submodule</strong>（子模块）处理，只记录一个指向，不记录内容。你 <code>add .</code> 之后发现那个目录是空的，就是这个原因。处理办法：删掉子目录里的 <code>.git</code>（如果不需要它的历史），或者正式学习 submodule（第 11 章提一句）。</p>
+  </div>
+
+  <h2 id="ch5"><span class="num">05</span>日常循环：你 80% 的时间都在用这几条</h2>
+
+  <p>把这一章的六条命令练到不用想，你就已经能管住 80% 的项目了。剩下的是异常处理。</p>
+
+  <h3>① <code>status</code> —— 随时问"我现在什么状态"</h3>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git status            <span class="c"># 完整版，会教你怎么撤销</span>
+git status -s         <span class="c"># 精简版，两列字母，一眼扫完</span></pre>
+  </div>
+  <p>精简版的读法是一张表，值得背下来：</p>
+  <div class="tw">
+    <table>
+      <thead><tr><th>标记</th><th>位置</th><th>含义</th></tr></thead>
+      <tbody>
+        <tr><td><code>M</code></td><td>右列</td><td>文件已修改，但还没 <code>add</code>（改动只在工作区）</td></tr>
+        <tr><td><code>M</code></td><td>左列</td><td>改动已 <code>add</code>，等着提交</td></tr>
+        <tr><td><code>MM</code></td><td>两列都有</td><td><code>add</code> 之后又改了一次，暂存区里是旧内容</td></tr>
+        <tr><td><code>A</code></td><td>左列</td><td>新文件已 <code>add</code>，还没提交过</td></tr>
+        <tr><td><code>D</code></td><td>任一列</td><td>文件被删除</td></tr>
+        <tr><td><code>??</code></td><td>两列</td><td>未跟踪，Git 不认识这个文件</td></tr>
+        <tr><td><code>R</code></td><td>左列</td><td>文件被重命名</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>② <code>diff</code> —— 提交前先看一眼改了什么</h3>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git diff                <span class="c"># 工作区 vs 暂存区：你改了但还没 add 的部分</span>
+git diff --staged       <span class="c"># 暂存区 vs 上次提交：你 add 了什么，即将提交什么</span>
+git diff HEAD           <span class="c"># 工作区 vs 上次提交：所有未提交的改动</span>
+git diff main feature   <span class="c"># 两个分支之间的差异</span></pre>
+  </div>
+  <p>输出里 <code>-</code> 开头是删掉的行，<code>+</code> 开头是新加的行。如果你觉得命令行 diff 难读，配置一个图形工具：</p>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git config --global diff.tool vscode
+git config --global difftool.vscode.cmd <span class="s">"code --wait --diff \$LOCAL \$REMOTE"</span>
+git difftool            <span class="c"># 用 VS Code 并排看差异</span></pre>
+  </div>
+
+  <div class="box box-tip">
+    <span class="bt">一个好习惯：commit 之前必 <code>git diff --staged</code></span>
+    <p>它会告诉你"我这次到底要提交什么"。很多人提交过调试代码、密码、临时文件，都是因为跳过了这一步。</p>
+  </div>
+
+  <h3>③ <code>add</code> —— 挑哪些改动进快照</h3>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git add readme.txt          <span class="c"># 单个文件</span>
+git add src/                <span class="c"># 整个目录</span>
+git add .                   <span class="c"># 当前目录下所有改动（含新文件，不含已忽略的）</span>
+git add -A                  <span class="c"># 整个仓库的所有改动，含删除</span>
+git add -p readme.txt       <span class="c"># 交互式：一个文件里的改动拆开挑，y/n 逐个决定</span></pre>
+  </div>
+  <p><code>add -p</code> 是被严重低估的命令。你在一个文件里同时改了 bug 和加了个功能，想把它们分成两次提交时，就用它。<strong>提交粒度干净，后来查问题时能救命。</strong></p>
+
+  <h3>④ <code>commit</code> —— 按下快门</h3>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git commit -m <span class="s">"修复：登录页密码框失焦后无法输入"</span>
+
+<span class="c"># 跳过 add，直接提交所有已跟踪文件的改动（新文件仍需 add）</span>
+git commit -am <span class="s">"微调样式间距"</span>
+
+<span class="c"># 打开编辑器写多行说明：第一行是标题，空一行后写正文</span>
+git commit
+
+<span class="c"># 修正上一次提交的说明（还没 push 时才可以）</span>
+git commit --amend -m <span class="s">"更准确的说明"</span></pre>
+  </div>
+
+  <h4>提交说明怎么写</h4>
+  <p>判据很简单：<strong>半年后的你，只看这一行，能不能知道当时为什么改</strong>。</p>
+  <div class="cmp">
+    <div class="old">
+      <div class="ch">看不出价值</div>
+      <p><code>update</code></p>
+      <p><code>改了一下</code></p>
+      <p><code>fix bug</code></p>
+      <p><code>123</code></p>
+    </div>
+    <div class="new">
+      <div class="ch">一眼看懂</div>
+      <p><code>修复：空密码提交导致 500 错误</code></p>
+      <p><code>重构：把查询逻辑抽到 dao 层</code></p>
+      <p><code>新增：支持按日期筛选订单</code></p>
+      <p><code>文档：补充部署步骤和端口说明</code></p>
+    </div>
+  </div>
+  <p>格式建议：<code>类型：具体做了什么</code>。类型用固定几个词（新增 / 修复 / 重构 / 文档 / 样式 / 测试），团队里统一后扫 <code>git log</code> 会非常舒服。</p>
+
+  <h3>⑤ <code>log</code> —— 翻历史</h3>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git log --oneline                      <span class="c"># 一行一条</span>
+git log --oneline --graph --all        <span class="c"># 带分支图（配了 alias 就是 git lg）</span>
+git log -5                             <span class="c"># 最近 5 条</span>
+git log --author=<span class="s">"Kael"</span>               <span class="c"># 只看某人提交的</span>
+git log --since=<span class="s">"2 weeks ago"</span>         <span class="c"># 按时间过滤</span>
+git log -p readme.txt                  <span class="c"># 只看着这个文件的历史，含每次改动内容</span>
+git log -S<span class="s">"TODO"</span> --oneline            <span class="c"># 搜索哪些提交里出现过 TODO 这个词</span>
+git show a1b2c3d                       <span class="c"># 看某个提交的完整内容</span></pre>
+  </div>
+  <p><code>git log -S"关键词"</code> 是找 bug 来源的利器：你知道某段代码被删了但不知道哪次删的，用它一搜就出来。</p>
+
+  <h3>⑥ <code>mv</code> / <code>rm</code> —— 改名和删除</h3>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git mv old.txt new.txt    <span class="c"># 改名，Git 会识别成重命名而不是删+增</span>
+git rm file.txt           <span class="c"># 删除文件并暂存这个删除</span>
+git rm --cached file.txt  <span class="c"># 只从 Git 里移除，文件留在磁盘上（常用于忘了写 .gitignore）</span></pre>
+  </div>
+
+  <h2 id="ch6"><span class="num">06</span>分支：并行干活的正确姿势</h2>
+
+  <p>分支的作用一句话说清：<strong>让你能在"不动主线"的前提下试一个改动，失败了直接扔掉，零成本</strong>。这是 Git 相比"复制文件夹"的最大优势。</p>
+
+  <h3>三条命令搞定所有分支操作</h3>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre><span class="c"># 看有哪些分支，带 * 的是当前所在</span>
+git branch
+
+<span class="c"># 新建并立刻切过去（最常用）</span>
+git switch -c feature-login
+
+<span class="c"># 切回 main</span>
+git switch main
+
+<span class="c"># 删掉已合并的分支</span>
+git branch -d feature-login
+
+<span class="c"># 删掉没合并的分支（有东西没合进来，确认不要了才用）</span>
+git branch -D feature-login</pre>
+  </div>
+
+  <div class="box box-note">
+    <span class="bt">为什么书上写的是 <code>git checkout</code></span>
+    <p>老教程里用 <code>git checkout 分支名</code> 切分支。Git 2.23 之后把 <code>checkout</code> 拆成了两个更明确的新命令：<code>git switch</code> 专门切分支，<code>git restore</code> 专门撤销文件。<strong>建议从今天起用新命令</strong>，因为 <code>checkout</code> 一个词承担了太多职责，容易误操作。两者现在都还能用。</p>
+  </div>
+
+  <h3>合并：<code>merge</code></h3>
+  <p>假设你在 <code>feature-login</code> 上做完了登录功能，要把它并回主线：</p>
+  <div class="flow">
+    <span class="fs">切到 <b>main</b></span><span class="ar">→</span>
+    <span class="fs">拉最新的 <b>pull</b></span><span class="ar">→</span>
+    <span class="fs"><b>merge</b> 功能分支</span><span class="ar">→</span>
+    <span class="fs">删掉功能分支</span>
+  </div>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git switch main
+git pull                          <span class="c"># 先把别人的更新拿下来</span>
+git merge feature-login           <span class="c"># 把功能分支并进 main</span>
+git branch -d feature-login       <span class="c"># 并完了就可以删</span></pre>
+  </div>
+
+  <p>合并有两种结果，Git 自己会选：</p>
+  <div class="tw">
+    <table>
+      <thead><tr><th>情况</th><th>Git 的行为</th><th>历史长什么样</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><strong>快进（fast-forward）</strong><br>main 在分叉后没动过</td>
+          <td>直接把 main 指针挪到 feature 的位置，不产生新提交</td>
+          <td>一条直线，干净但没有"合并过"的痕迹</td>
+        </tr>
+        <tr>
+          <td><strong>三方合并（3-way merge）</strong><br>两边都各自有新提交</td>
+          <td>生成一个<strong>合并提交</strong>，它有两个父节点</td>
+          <td>图谱上出现分叉和汇合，历史真实反映并行开发</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>如果你希望永远保留"这个功能是一条独立线"的痕迹，可以禁用快进：</p>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git merge --no-ff feature-login</pre>
+  </div>
+
+  <h3><code>rebase</code>：另一条并线方式</h3>
+  <p>rebase 的效果是<strong>把你的提交"摘下来，重新安到目标的末尾"</strong>。视觉结果是一条直线，但代价是提交的哈希全变了。</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 660 172" role="img" aria-label="merge 与 rebase 的结果对比">
+      <text x="0" y="14" font-family="var(--sans)" font-size="12" font-weight="700" fill="#2b6cb0">merge：保留分叉，多一个合并提交 M</text>
+      <g font-family="var(--mono)" font-size="9" fill="#2b6cb0">
+        <line x1="14" y1="46" x2="300" y2="46" stroke="#e4e6ea"/>
+        <line x1="14" y1="82" x2="300" y2="82" stroke="#e4e6ea" stroke-dasharray="3 3"/>
+        <circle cx="40" cy="46" r="9" fill="#fff" stroke="#d94f04" stroke-width="1.8"/>
+        <circle cx="100" cy="46" r="9" fill="#fff" stroke="#d94f04" stroke-width="1.8"/>
+        <circle cx="200" cy="82" r="9" fill="#fff" stroke="#2b6cb0" stroke-width="1.8"/>
+        <circle cx="250" cy="82" r="9" fill="#fff" stroke="#2b6cb0" stroke-width="1.8"/>
+        <circle cx="250" cy="46" r="9" fill="#fff" stroke="#d94f04" stroke-width="1.8"/>
+        <circle cx="296" cy="46" r="9" fill="#2f855a"/>
+        <path d="M100,55 C110,82 180,82 192,82" fill="none" stroke="#8a919a" stroke-dasharray="3 3"/>
+        <path d="M258,82 C270,82 275,58 288,50" fill="none" stroke="#8a919a" stroke-dasharray="3 3"/>
+      </g>
+      <g font-family="var(--mono)" font-size="8.5" text-anchor="middle" fill="#1b1d21">
+        <text x="40" y="49">A</text><text x="100" y="49">B</text>
+        <text x="200" y="85">X</text><text x="250" y="85">Y</text>
+        <text x="250" y="49">C</text><text x="296" y="49" fill="#fff">M</text>
+      </g>
+
+      <line x1="330" y1="8" x2="330" y2="170" stroke="#eef0f3"/>
+
+      <text x="356" y="14" font-family="var(--sans)" font-size="12" font-weight="700" fill="#2f855a">rebase：抹平分叉，得到一条直线</text>
+      <g font-family="var(--mono)" font-size="9">
+        <line x1="370" y1="52" x2="646" y2="52" stroke="#e4e6ea"/>
+        <circle cx="396" cy="52" r="9" fill="#fff" stroke="#d94f04" stroke-width="1.8"/>
+        <circle cx="454" cy="52" r="9" fill="#fff" stroke="#d94f04" stroke-width="1.8"/>
+        <circle cx="512" cy="52" r="9" fill="#fff" stroke="#d94f04" stroke-width="1.8"/>
+        <circle cx="570" cy="52" r="9" fill="#fff" stroke="#2f855a" stroke-width="1.8"/>
+        <circle cx="628" cy="52" r="9" fill="#fff" stroke="#2f855a" stroke-width="1.8"/>
+      </g>
+      <g font-family="var(--mono)" font-size="8.5" text-anchor="middle" fill="#1b1d21">
+        <text x="396" y="55">A</text><text x="454" y="55">B</text><text x="512" y="55">C</text>
+        <text x="570" y="55">X'</text><text x="628" y="55">Y'</text>
+      </g>
+      <text x="396" y="92" font-family="var(--sans)" font-size="10" fill="#79818b">原始提交不在了，</text>
+      <text x="396" y="108" font-family="var(--sans)" font-size="10" fill="#79818b">被重新生成为 X' 和 Y'</text>
+      <text x="396" y="132" font-family="var(--sans)" font-size="10" fill="#9b2c2c">→ 哈希变了。已经 push 过的分支</text>
+      <text x="396" y="148" font-family="var(--sans)" font-size="10" fill="#9b2c2c">　 绝不要 rebase，会把同事搞崩。</text>
+    </svg>
+    <figcaption>merge 保留真相，rebase 编造一条整洁的假历史。两者都对，看团队约定</figcaption>
+  </figure>
+
+  <h4>什么时候用哪个</h4>
+  <div class="cards">
+    <div class="card">
+      <div class="ct"><span class="ic">merge</span>默认选它</div>
+      <p>安全、不改历史、不破坏别人的仓库。团队里只要有一个不熟 Git 的人，就统一用 merge。</p>
+    </div>
+    <div class="card">
+      <div class="ct"><span class="ic">rebase</span>只在自己分支上用</div>
+      <p>场景：你在 feature 分支开发，main 已经往前走了。用 <code>git rebase main</code> 把自己的提交接到最新 main 后面，再合并就干净了。</p>
+    </div>
+    <div class="card">
+      <div class="ct"><span class="ic">铁律</span>已推送的公共分支不改</div>
+      <p>main、develop 这类多人共用的分支永远不 rebase。只 rebase 自己还没 push 的、或者只有自己在用的分支。</p>
+    </div>
+  </div>
+
+  <div class="box box-danger">
+    <span class="bt">rebase 出事的典型场景</span>
+    <p>你把 feature 分支 rebase 了并 <code>push --force</code>，同事本地还有旧的 feature。他下次 <code>pull</code> 时 Git 会试图把两套不同的哈希合起来，历史里出现一堆重复提交，且冲突无法正常解决。<strong>真要改已推送的分支，用 <code>git push --force-with-lease</code></strong>，它在远端有你不知道的新提交时会拒绝推送，比 <code>--force</code> 安全得多。</p>
+  </div>
+
+  <h2 id="ch7"><span class="num">07</span>远程仓库与协作</h2>
+
+  <p>远程仓库解决两个问题：<strong>备份到别人看不见的硬盘上</strong>，以及<strong>让多个人操作同一份历史</strong>。GitHub、Gitee、GitLab、公司内网的 Git 服务，本质都是同一件事。</p>
+
+  <h3>把本地仓库推上去</h3>
+  <ol class="steps">
+    <li>
+      <span class="st">先在网站上建一个空仓库</span>
+      <p>登录 GitHub → New repository → 填名字 → <strong>不要勾选</strong> "Add a README file" 和 ".gitignore"（你已经有一个本地仓库了，勾了会产生两条互不相干的初始历史，后面推不上去）。建完复制那个仓库地址，形如 <code>https://github.com/你的名字/仓库名.git</code>。</p>
+    </li>
+    <li>
+      <span class="st">关联远端</span>
+      <div class="cb">
+        <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git remote add origin https://github.com/你的名字/仓库名.git
+git remote -v        <span class="c"># 确认关联成功</span></pre>
+      </div>
+      <p><code>origin</code> 只是给这个地址起的<strong>本地昵称</strong>，随便叫什么都行，但全世界的惯例都叫 origin。</p>
+    </li>
+    <li>
+      <span class="st">推上去</span>
+      <div class="cb">
+        <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git push -u origin main</pre>
+      </div>
+      <p><code>-u</code>（即 <code>--set-upstream</code>）的作用是<strong>记住这条对应关系</strong>，以后在这个分支上直接敲 <code>git push</code> 就行，不用再写 origin main。只需第一次加。</p>
+    </li>
+  </ol>
+
+  <h3>四种权限方式的区别</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>方式</th><th>地址长什么样</th><th>什么时候用</th></tr></thead>
+      <tbody>
+        <tr><td>HTTPS</td><td><code>https://github.com/u/r.git</code></td><td>最简单，首次 push 会弹窗登录或要 Token。适合新手</td></tr>
+        <tr><td>SSH</td><td><code>git@github.com:u/r.git</code></td><td>配一次密钥后永久免密，推荐长期使用</td></tr>
+        <tr><td>Personal Token</td><td>当作密码用</td><td>GitHub 已停用账号密码推送，必须用 Token 当密码</td></tr>
+        <tr><td>本地路径</td><td><code>/d/backup/repo.git</code></td><td>拿移动硬盘做备份，完全离线</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="box box-tip">
+    <span class="bt">用移动硬盘当远程仓库（实用技巧）</span>
+    <p>不需要任何网站：<code>git init --bare /d/git-backup/project.git</code>，然后 <code>git remote add usb /d/git-backup/project.git</code>，再 <code>git push -u usb main</code>。之后插上硬盘 <code>git push usb</code> 就完成了一次完整历史备份（比复制文件夹可靠得多）。</p>
+  </div>
+
+  <h3><code>fetch</code> 与 <code>pull</code> 的区别</h3>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git fetch            <span class="c"># 只下载远端的更新，不动你的文件。安全，可以先看</span>
+git pull             <span class="c"># = fetch + merge。下载并立刻合并进当前分支</span>
+git pull --rebase    <span class="c"># = fetch + rebase。下载并把你的本地提交接到后面，历史更直</span></pre>
+  </div>
+  <p>建议养成"<strong>先 fetch 看看，再决定 pull</strong>"的习惯：</p>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git fetch
+git log --oneline HEAD..origin/main     <span class="c"># 远端有哪些我还没有的提交</span>
+git diff HEAD origin/main --stat        <span class="c"># 影响哪些文件</span>
+git pull                                <span class="c"># 确认没问题再合</span></pre>
+  </div>
+
+  <h3>克隆别人的项目</h3>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git clone https://github.com/用户/项目.git        <span class="c"># 克隆到同名目录</span>
+git clone https://github.com/用户/项目.git 我的目录   <span class="c"># 指定目录名</span>
+git clone --depth 1 https://...                  <span class="c"># 只拿最新一次，历史不要（快）</span>
+git clone -b dev https://...                     <span class="c"># 只要 dev 分支</span></pre>
+  </div>
+  <p><code>clone</code> 会自动帮你做三件事：下载全部历史、建好本地 main 分支、把 <code>origin</code> 配好。<strong>克隆之后不需要再 <code>git init</code>，也不要。</strong></p>
+
+  <h3>多人协作时的分支命名惯例</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>前缀</th><th>用途</th><th>例子</th></tr></thead>
+      <tbody>
+        <tr><td><code>feature/</code></td><td>新功能</td><td><code>feature/user-login</code></td></tr>
+        <tr><td><code>fix/</code> 或 <code>bugfix/</code></td><td>修 bug</td><td><code>fix/empty-password-500</code></td></tr>
+        <tr><td><code>hotfix/</code></td><td>线上紧急修复</td><td><code>hotfix/pay-timeout</code></td></tr>
+        <tr><td><code>docs/</code></td><td>只改文档</td><td><code>docs/deploy-guide</code></td></tr>
+        <tr><td><code>refactor/</code></td><td>重构，不改行为</td><td><code>refactor/query-layer</code></td></tr>
+        <tr><td><code>chore/</code></td><td>杂活（依赖升级、配置）</td><td><code>chore/upgrade-node</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="ch8"><span class="num">08</span>撤销与后悔药</h2>
+
+  <p>这一章是整本教程最有价值的部分。<strong>Git 里几乎不会真正丢东西</strong>——只要你没跑 <code>git gc</code> 且时间不久，被"删掉"的提交还能在 <code>reflog</code> 里找回来。但选错命令确实会造成麻烦，所以先建立一张判断表。</p>
+
+  <h3>先回答一个问题：你的改动在哪一层？</h3>
+  <p>撤销命令的选择完全取决于这个。四条命令按"改动的深入程度"排列：</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 680 260" role="img" aria-label="不同层级的撤销命令对照">
+      <g font-family="var(--sans)">
+        <!-- rows -->
+        <rect x="0" y="8" width="680" height="52" rx="7" fill="#f5f6f8"/>
+        <text x="14" y="30" font-size="12" font-weight="700" fill="#1b1d21">改动还在工作区</text>
+        <text x="14" y="48" font-size="10.5" fill="#79818b">没 add，也没 commit</text>
+        <rect x="196" y="16" width="200" height="26" rx="4" fill="#fff" stroke="#e4e6ea"/>
+        <text x="206" y="34" font-family="var(--mono)" font-size="11" fill="#2f855a">git restore 文件名</text>
+        <text x="414" y="34" font-size="11" fill="#474d55">丢弃这个文件的所有未暂存改动</text>
+
+        <rect x="0" y="68" width="680" height="52" rx="7" fill="#f5f6f8"/>
+        <text x="14" y="90" font-size="12" font-weight="700" fill="#1b1d21">已经 add 了</text>
+        <text x="14" y="108" font-size="10.5" fill="#79818b">在暂存区，还没 commit</text>
+        <rect x="196" y="76" width="200" height="26" rx="4" fill="#fff" stroke="#e4e6ea"/>
+        <text x="206" y="94" font-family="var(--mono)" font-size="11" fill="#2f855a">git restore --staged 文件</text>
+        <text x="414" y="94" font-size="11" fill="#474d55">把它撤出暂存区，改动还留着</text>
+
+        <rect x="0" y="128" width="680" height="52" rx="7" fill="#fdf6e3"/>
+        <text x="14" y="150" font-size="12" font-weight="700" fill="#744210">已经 commit 了</text>
+        <text x="14" y="168" font-size="10.5" fill="#8a6a1e">在本地历史里，还没 push</text>
+        <rect x="196" y="136" width="200" height="26" rx="4" fill="#fff" stroke="#e8dcc0"/>
+        <text x="206" y="154" font-family="var(--mono)" font-size="11" fill="#b7791f">git reset --soft HEAD~1</text>
+        <text x="414" y="154" font-size="11" fill="#744210">撤掉提交，改动回到暂存区（最安全）</text>
+
+        <rect x="0" y="188" width="680" height="52" rx="7" fill="#fdeceb"/>
+        <text x="14" y="210" font-size="12" font-weight="700" fill="#822727">已经 push 了</text>
+        <text x="14" y="228" font-size="10.5" fill="#9b2c2c">别人可能已经拉走了</text>
+        <rect x="196" y="196" width="200" height="26" rx="4" fill="#fff" stroke="#f2cdc9"/>
+        <text x="206" y="214" font-family="var(--mono)" font-size="11" fill="#c53030">git revert HEAD</text>
+        <text x="414" y="214" font-size="11" fill="#822727">新建一个"反向提交"来抵消，历史不改</text>
+      </g>
+    </svg>
+    <figcaption>从下往上看：改动越深入历史，撤销手段越保守。<strong>已推送的提交永远不用 reset 撤</strong></figcaption>
+  </figure>
+
+  <h3>四种撤销手段详解</h3>
+
+  <h4>① <code>git restore</code> —— 丢弃工作区的改动</h4>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git restore readme.txt          <span class="c"># 把这个文件恢复到上次提交的样子（改动没了）</span>
+git restore .                   <span class="c"># 丢弃所有未暂存的改动</span>
+git restore --staged readme.txt <span class="c"># 只撤出暂存区，工作区的改动保留</span>
+git restore --source=HEAD~2 readme.txt   <span class="c"># 恢复到两次提交前的版本</span></pre>
+  </div>
+  <div class="box box-danger">
+    <span class="bt">这是真的会丢代码的命令</span>
+    <p><code>restore</code> 不加 <code>--staged</code> 时，未提交的改动<strong>直接消失且不进 reflog</strong>。跑之前先确认你真的不要那些改动了。手抖了？没别的办法，重写。</p>
+  </div>
+
+  <h4>② <code>git reset</code> —— 移动当前分支的位置</h4>
+  <p>reset 的本质是<strong>让当前分支退回到某个提交</strong>。三个模式的区别只在"你的文件和暂存区怎么办"：</p>
+  <div class="tw">
+    <table>
+      <thead><tr><th>模式</th><th>提交历史</th><th>暂存区</th><th>工作区文件</th><th>典型用途</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><code>--soft</code></td><td>退回去</td><td>保留（改动在暂存区）</td><td>保留</td>
+          <td>提交早了/提交说明写错了，想重新组织提交</td>
+        </tr>
+        <tr>
+          <td><code>--mixed</code><br>（默认）</td><td>退回去</td><td>清空</td><td>保留</td>
+          <td>撤销 commit 和 add，改动变成未暂存</td>
+        </tr>
+        <tr>
+          <td><code>--hard</code></td><td>退回去</td><td>清空</td><td><strong>全部还原</strong></td>
+          <td>彻底放弃这几个提交和所有改动</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git reset --soft HEAD~1     <span class="c"># 撤掉最后一次提交，改动还在暂存区</span>
+git reset HEAD~1            <span class="c"># 撤掉最后一次提交，改动变成未暂存（= --mixed）</span>
+git reset --hard HEAD~1     <span class="c"># 撤掉提交并丢弃所有改动（危险）</span>
+git reset --hard a1b2c3d    <span class="c"># 直接回到某个哈希对应的状态</span></pre>
+  </div>
+
+  <div class="box box-warn">
+    <span class="bt"><code>HEAD~1</code> 是什么意思</span>
+    <p><code>HEAD</code> 是当前提交，<code>HEAD~1</code> 是它的上一个，<code>HEAD~2</code> 是上上个。<code>HEAD~3</code> 等同于 <code>HEAD~~~</code>。如果图谱有分叉，<code>~</code> 表示"沿第一父节点往回走"，<code>^2</code> 表示"第二个父节点"（合并提交才有）。日常只用 <code>HEAD~N</code> 就够。</p>
+  </div>
+
+  <h4>③ <code>git revert</code> —— 安全地抵消一个提交</h4>
+  <p><code>revert</code> 不删历史，而是<strong>生成一个新提交，内容是"把那次改动反向做一遍"</strong>。因为不改历史，它是唯一能安全用在已推送分支上的撤销方式。</p>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git revert HEAD              <span class="c"># 撤销最后一次提交</span>
+git revert a1b2c3d           <span class="c"># 撤销指定的某次提交</span>
+git revert HEAD~3..HEAD      <span class="c"># 撤销一个范围</span>
+git revert --no-commit a1b2c3d   <span class="c"># 只改文件不自动提交，方便批量撤销</span></pre>
+  </div>
+
+  <h4>④ <code>git stash</code> —— 临时存放，腾出手</h4>
+  <p>场景：你正在改功能，代码一团糟，突然要切分支去修一个紧急 bug。不能提交（半成品），也不想丢。</p>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git stash                 <span class="c"># 把当前改动收进"抽屉"，工作区变干净</span>
+git stash -u              <span class="c"># 连未跟踪的新文件一起收（重要！默认不含新文件）</span>
+git stash list            <span class="c"># 看抽屉里有几个</span>
+git stash pop             <span class="c"># 取出最近一个并删掉记录</span>
+git stash apply           <span class="c"># 取出但保留记录</span>
+git stash drop            <span class="c"># 扔掉最近一个</span>
+git stash clear           <span class="c"># 全扔了（不可恢复）</span></pre>
+  </div>
+
+  <h3>终极保险：<code>reflog</code></h3>
+  <p>你 <code>reset --hard</code> 了、分支删了、rebase 搞坏了——只要 <code>git reflog</code> 还有记录，几乎都能救回来。它记录<strong>HEAD 和你每个分支在本地移动过的每一步</strong>，默认保留 90 天。</p>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git reflog</pre>
+  </div>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">text</span><span class="fn">输出长这样，从下往上是时间顺序</span></div>
+<pre data-nohl>a1b2c3d (HEAD -> main) HEAD@{0}: reset: moving to HEAD~1
+9f8e7d6 HEAD@{1}: commit: 新增：按日期筛选订单
+5c4b3a2 HEAD@{2}: commit: 修复：空密码提交导致 500 错误</pre>
+  </div>
+  <p>看到你想回去的那个 <code>9f8e7d6</code> 了吗？直接：</p>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git reset --hard 9f8e7d6     <span class="c"># 回去了</span>
+<span class="c"># 或者更稳：先在它上面建个新分支，别动现有的</span>
+git branch rescue 9f8e7d6
+git switch rescue</pre>
+  </div>
+
+  <div class="box box-tip">
+    <span class="bt">记住这条，你就永远不怕 Git</span>
+    <p><strong>只要提交过，就丢不了。</strong><code>git reflog</code> → 找到那个哈希 → <code>git reset --hard 哈希</code> 或 <code>git branch rescue 哈希</code>。哪怕是误删分支、误 rebase、误 reset --hard，都能原样救回。</p>
+  </div>
+
+  <h3>其他三个常见"我搞砸了"</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>症状</th><th>命令</th></tr></thead>
+      <tbody>
+        <tr><td>提交说明写错了</td><td><code>git commit --amend -m "新说明"</code>（未 push 时可用）</td></tr>
+        <tr><td>提交里漏了一个文件</td><td><code>git add 漏掉的文件 &amp;&amp; git commit --amend --no-edit</code></td></tr>
+        <tr><td>提交附带错了文件，想拿掉</td><td><code>git reset HEAD~1</code> → 重新 <code>add</code> → 重新 <code>commit</code></td></tr>
+        <tr><td>把密码提交上去了</td><td>立刻改掉那串密码！然后 <code>git rm --cached 文件</code>，写进 <code>.gitignore</code>，提交。<br><strong>注意：历史里那份仍在，公开仓库上要当作已泄露处理。</strong></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="ch9"><span class="num">09</span>冲突怎么解决</h2>
+
+  <p>冲突不是错误，是 Git 在说"<strong>这两个改动我没法替你决定谁对</strong>"。它只发生在同一文件的同一区域被两边同时改动的时候。</p>
+
+  <h4>冲突长什么样</h4>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">text</span><span class="fn">打开冲突文件会看到这些标记</span></div>
+<pre data-nohl>&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD
+这是你当前分支（HEAD）里的内容
+=======
+这是要合并进来的那个分支里的内容
+&gt;&gt;&gt;&gt;&gt;&gt;&gt; feature-login</pre>
+  </div>
+  <p>三个标记之间就是需要你决策的地方。做法是：<strong>把整块改成你最终想要的样子，删掉 <code>&lt;&lt;&lt;</code>、<code>===</code>、<code>&gt;&gt;&gt;</code> 这三行</strong>，保存，然后 <code>add</code> + <code>commit</code>。</p>
+
+  <figure class="fig">
+    <svg viewBox="0 0 660 210" role="img" aria-label="冲突解决的五步流程">
+      <defs><marker id="ar3" markerWidth="8" markerHeight="8" refX="6" refY="2.8" orient="auto"><path d="M0,0 L6,2.8 L0,5.6 z" fill="#8a919a"/></marker></defs>
+      <g font-family="var(--sans)" font-size="10.5">
+        <rect x="0" y="24" width="112" height="56" rx="7" fill="#fdeceb" stroke="#f2cdc9"/>
+        <text x="56" y="46" text-anchor="middle" font-weight="700" fill="#822727">① 出现冲突</text>
+        <text x="56" y="64" text-anchor="middle" font-size="9.5" fill="#9b2c2c">merge 后提示 CONFLICT</text>
+
+        <rect x="137" y="24" width="112" height="56" rx="7" fill="#fff" stroke="#e4e6ea"/>
+        <text x="193" y="46" text-anchor="middle" font-weight="700" fill="#1b1d21">② 找出冲突文件</text>
+        <text x="193" y="64" text-anchor="middle" font-size="9.5" font-family="var(--mono)" fill="#d94f04">git status</text>
+
+        <rect x="274" y="24" width="112" height="56" rx="7" fill="#fff" stroke="#e4e6ea"/>
+        <text x="330" y="46" text-anchor="middle" font-weight="700" fill="#1b1d21">③ 编辑内容</text>
+        <text x="330" y="64" text-anchor="middle" font-size="9.5" fill="#474d55">删掉三行标记，留最终版</text>
+
+        <rect x="411" y="24" width="112" height="56" rx="7" fill="#fff" stroke="#e4e6ea"/>
+        <text x="467" y="46" text-anchor="middle" font-weight="700" fill="#1b1d21">④ 标记已解决</text>
+        <text x="467" y="64" text-anchor="middle" font-size="9.5" font-family="var(--mono)" fill="#d94f04">git add 文件</text>
+
+        <rect x="548" y="24" width="112" height="56" rx="7" fill="#e9f7ef" stroke="#c3e6d1"/>
+        <text x="604" y="46" text-anchor="middle" font-weight="700" fill="#22543d">⑤ 完成合并</text>
+        <text x="604" y="64" text-anchor="middle" font-size="9.5" font-family="var(--mono)" fill="#2f855a">git commit</text>
+
+        <line x1="112" y1="52" x2="131" y2="52" stroke="#8a919a" marker-end="url(#ar3)"/>
+        <line x1="249" y1="52" x2="268" y2="52" stroke="#8a919a" marker-end="url(#ar3)"/>
+        <line x1="386" y1="52" x2="405" y2="52" stroke="#8a919a" marker-end="url(#ar3)"/>
+        <line x1="523" y1="52" x2="542" y2="52" stroke="#8a919a" marker-end="url(#ar3)"/>
+
+        <text x="0" y="112" font-size="11.5" font-weight="700" fill="#474d55">随时可以放弃这次合并，回到干净状态</text>
+        <rect x="0" y="122" width="320" height="28" rx="5" fill="#f5f6f8"/>
+        <text x="12" y="140" font-family="var(--mono)" font-size="10.5" fill="#d94f04">git merge --abort</text>
+        <text x="180" y="140" font-size="10.5" fill="#474d55">→ 一切还原到 merge 之前</text>
+
+        <text x="360" y="112" font-size="11.5" font-weight="700" fill="#474d55">也可以让工具帮你三方对照</text>
+        <rect x="360" y="122" width="300" height="28" rx="5" fill="#f5f6f8"/>
+        <text x="372" y="140" font-family="var(--mono)" font-size="10.5" fill="#d94f04">git mergetool</text>
+        <text x="500" y="140" font-size="10.5" fill="#474d55">→ 图形化逐块选</text>
+
+        <rect x="0" y="168" width="660" height="34" rx="6" fill="#ebf4ff" stroke="#c8dffa"/>
+        <text x="12" y="189" font-size="10.5" fill="#1e4e8c">VS Code 里冲突文件会有「Accept Current / Accept Incoming / Accept Both」四个按钮，比手动删标记快得多——这是最推荐的日常做法。</text>
+      </g>
+    </svg>
+    <figcaption>冲突解决的五步，以及两条逃生通道</figcaption>
+  </figure>
+
+  <h4>实用命令</h4>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git status                       <span class="c"># 会明确列出 "both modified" 的文件</span>
+git diff --name-only --diff-filter=U   <span class="c"># 只列冲突文件</span>
+git checkout --ours 文件          <span class="c"># 整个文件用我这边的版本</span>
+git checkout --theirs 文件        <span class="c"># 整个文件用对方版本</span>
+git merge --abort                <span class="c"># 放弃合并，回到合并前</span>
+git commit                       <span class="c"># 全部冲突解决后，完成合并提交</span></pre>
+  </div>
+
+  <div class="box box-warn">
+    <span class="bt">冲突解决完务必做一次验证</span>
+    <p>冲突是"两个人都改对了自己的部分，但合起来可能逻辑不通"。解决完<strong>一定要跑一次程序/测试</strong>，不要看到没有标记了就 <code>commit</code>。<code>git diff --check</code> 可以帮你扫出残留的冲突标记。</p>
+  </div>
+
+  <h2 id="ch10"><span class="num">10</span>忽略文件与提交规范</h2>
+
+  <h3><code>.gitignore</code>：告诉 Git 什么不要管</h3>
+  <p>放在仓库根目录，一个纯文本文件，每行一条规则。这是<strong>新建仓库时第一件该做的事</strong>，比写代码还早。</p>
+
+  <div class="cb">
+    <div class="cb-h"><span class="lang">text</span><span class="fn">.gitignore 通用模板</span><button class="cp">复制</button></div>
+<pre data-nohl># 依赖目录（体积巨大，可用 package.json / requirements.txt 重建）
+node_modules/
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# 编译产物
+dist/
+build/
+*.o
+*.exe
+target/
+
+# 编辑器和系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# 日志和临时文件
+*.log
+*.tmp
+*.bak
+~$*
+
+# 环境变量和密钥（最重要！）
+.env
+.env.local
+*.key
+*.pem
+config/secrets.*
+
+# 数据文件（按需）
+*.csv
+*.xlsx
+data/raw/</pre>
+  </div>
+
+  <h4>规则语法速查</h4>
+  <div class="tw">
+    <table>
+      <thead><tr><th>写法</th><th>含义</th></tr></thead>
+      <tbody>
+        <tr><td><code>*.log</code></td><td>所有 .log 结尾的文件（任意目录）</td></tr>
+        <tr><td><code>build/</code></td><td>名为 build 的<strong>目录</strong>，结尾斜杠表示只匹配目录</td></tr>
+        <tr><td><code>/build</code></td><td>只忽略<strong>根目录</strong>下的 build，不忽略子目录里的</td></tr>
+        <tr><td><code>doc/*.txt</code></td><td>doc 下的 txt，但不含 doc 的子目录</td></tr>
+        <tr><td><code>doc/**/*.txt</code></td><td>doc 下所有层级子目录里的 txt</td></tr>
+        <tr><td><code>!important.log</code></td><td>感叹号表示<strong>取消忽略</strong>，要写在被排除规则之后</td></tr>
+        <tr><td><code>#</code></td><td>注释</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="box box-danger">
+    <span class="bt">最常见的坑：加了 .gitignore 但没用</span>
+    <p>因为文件<strong>已经被跟踪了</strong>。<code>.gitignore</code> 只对<strong>未跟踪</strong>的文件生效。修法：</p>
+    <p><code>git rm -r --cached 目录名</code>&nbsp;→&nbsp;<code>git commit -m "取消跟踪：加入 .gitignore"</code></p>
+    <p>之后文件仍在磁盘上，但 Git 不再管它。</p>
+  </div>
+
+  <p>找现成模板：<a href="https://github.com/github/gitignore" target="_blank" rel="noopener">github.com/github/gitignore</a> 有各语言的官方模板，直接拷过来改。</p>
+
+  <h3>什么样的提交算「好提交」</h3>
+  <div class="cards">
+    <div class="card">
+      <div class="ct"><span class="ic">一</span>一次只做一件事</div>
+      <p>改 bug 和加功能不要混在一次提交里。分开提交，出问题时能只 revert 其中一个。</p>
+    </div>
+    <div class="card">
+      <div class="ct"><span class="ic">二</span>提交后能跑起来</div>
+      <p>每个提交都应该是一个"可工作的状态"。别提交"改到一半编译不过"的代码到主分支上。</p>
+    </div>
+    <div class="card">
+      <div class="ct"><span class="ic">三</span>说明解释"为什么"</div>
+      <p>代码本身已经说明了"改了什么"，说明里该写的是动机：修复什么问题、为什么选这个方案。</p>
+    </div>
+  </div>
+
+  <h4>行业通行的 Conventional Commits 格式</h4>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">text</span><button class="cp">复制</button></div>
+<pre data-nohl>feat: 支持按日期区间筛选订单
+^      ^
+类型    说明（祈使句，不用"修改了"）
+
+常见类型：
+  feat      新功能
+  fix       修 bug
+  docs      只改文档
+  style     格式调整（不影响逻辑）
+  refactor  重构（不改行为）
+  perf      性能优化
+  test      测试相关
+  chore     构建/依赖/杂活
+
+多行写法：
+  fix: 修复空密码提交导致 500 错误
+
+  原因：后端未校验空字符串，直接进了数据库。
+  方案：在 controller 层加非空校验，并补单元测试。</pre>
+  </div>
+
+  <h2 id="ch11"><span class="num">11</span>进阶工具箱</h2>
+
+  <p>这些不是必须，但每一个都能在特定场合省你半小时。</p>
+
+  <h3>① <code>tag</code> —— 给提交贴标签</h3>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git tag v1.0.0                                <span class="c"># 轻量标签，就是个指针</span>
+git tag -a v1.0.0 -m <span class="s">"首个正式版本"</span>          <span class="c"># 附注标签，推荐（带作者和时间）</span>
+git tag                                       <span class="c"># 列出所有标签</span>
+git tag -d v1.0.0                             <span class="c"># 删除本地标签</span>
+git push origin v1.0.0                        <span class="c"># 推送单个标签</span>
+git push origin --tags                        <span class="c"># 推送所有标签</span></pre>
+  </div>
+  <p>语义化版本号：<code>主.次.修订</code>。<strong>主版本</strong>变了表示不兼容，<strong>次版本</strong>是向下兼容的新功能，<strong>修订</strong>是修 bug。</p>
+
+  <h3>② <code>cherry-pick</code> —— 只摘某一个提交</h3>
+  <p>场景：你在 feature 分支顺手修了个 bug，这个修复现在就需要进 main，但 feature 的其他改动还不能进。</p>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git switch main
+git cherry-pick a1b2c3d            <span class="c"># 把那次提交单独复制过来</span>
+git cherry-pick a1b2c3d..9f8e7d6   <span class="c"># 摘一个范围的提交</span></pre>
+  </div>
+
+  <h3>③ <code>bisect</code> —— 二分法定位是哪个提交引入的 bug</h3>
+  <p>300 个提交里有一个引入了 bug，你不知道是哪个。手动一个个查要命，bisect 只要 <code>log₂(300) ≈ 8</code> 次。</p>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git bisect start
+git bisect bad                     <span class="c"># 当前版本是坏的</span>
+git bisect good v1.0.0             <span class="c"># 这个版本是好的</span>
+
+<span class="c"># Git 会自动切到中间那个提交，你测试后告诉它结果：</span>
+git bisect good                    <span class="c"># 这个没问题</span>
+git bisect bad                     <span class="c"># 这个有问题</span>
+
+<span class="c"># 重复几次，Git 会打印出第一个坏提交。然后：</span>
+git bisect reset                   <span class="c"># 回到原来的位置</span></pre>
+  </div>
+
+  <h3>④ <code>worktree</code> —— 同一个仓库开多个工作目录</h3>
+  <p>你在改 A 功能，突然要紧急修 main 上的 bug。通常要 stash 或者开第二个 clone，但 <code>worktree</code> 更干净——两个目录共享同一份历史。</p>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git worktree add ../hotfix-dir main    <span class="c"># 在上级目录新建一个 main 的工作副本</span>
+<span class="c"># 在 hotfix-dir 里改完、提交、推送，然后</span>
+git worktree remove ../hotfix-dir      <span class="c"># 清理掉</span></pre>
+  </div>
+
+  <h3>⑤ 常用别名推荐</h3>
+  <p>这几个配好之后，日常敲键次数少一半：</p>
+  <div class="cb">
+    <div class="cb-h"><span class="lang">bash</span><button class="cp">复制</button></div>
+<pre>git config --global alias.st  status -s
+git config --global alias.co  checkout
+git config --global alias.br  branch
+git config --global alias.last <span class="s">"log -1 HEAD"</span>
+git config --global alias.unstage <span class="s">"restore --staged --"</span>
+git config --global alias.lg  <span class="s">"log --oneline --graph --decorate --all"</span>
+
+<span class="c"># 用的地方：git st / git lg / git unstage 文件</span></pre>
+  </div>
+
+  <h3>⑥ Windows 上的两个小问题</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>现象</th><th>原因与解法</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>中文文件名显示成 <code>"\344\270\255\346\226\207.txt"</code></td>
+          <td><code>git config --global core.quotepath false</code></td>
+        </tr>
+        <tr>
+          <td>所有文件都显示被修改，但内容没变</td>
+          <td>换行符问题。Windows 上设 <code>core.autocrlf true</code>；如果已经乱了，<code>git rm --cached -r . &amp;&amp; git reset --hard</code> 重新规范化</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="ch12"><span class="num">12</span>故障排查与速查</h2>
+
+  <p>这一章是给未来的你准备的。出问题时按"现象"查，不用从头读。</p>
+
+  <h3>故障排查对照表</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th style="width:30%">现象</th><th>原因</th><th style="width:36%">解决</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>改了文件，<code>git status</code> 看不到</td>
+          <td>文件在 <code>.gitignore</code> 里，或路径写错了</td>
+          <td><code>git check-ignore -v 文件</code> 查是哪条规则拦的</td>
+        </tr>
+        <tr>
+          <td><code>add</code> 了但 commit 没带上</td>
+          <td>add 之后又改了文件，暂存区是旧版</td>
+          <td>再 <code>git add</code> 一次，然后 <code>git diff --staged</code> 确认</td>
+        </tr>
+        <tr>
+          <td><code>push</code> 报 <code>rejected - non-fast-forward</code></td>
+          <td>远端有你本地没有的提交</td>
+          <td><code>git pull</code> 之后解决冲突再 push。<strong>别用 <code>push -f</code></strong></td>
+        </tr>
+        <tr>
+          <td><code>push</code> 报 <code>Authentication failed</code></td>
+          <td>GitHub 不再支持账号密码</td>
+          <td>用 Personal Access Token 当密码，或改配 SSH 密钥</td>
+        </tr>
+        <tr>
+          <td><code>push</code> 报 <code>Permission denied (publickey)</code></td>
+          <td>SSH 密钥没配或没加到账号</td>
+          <td><code>ssh -T git@github.com</code> 测试，按提示配密钥</td>
+        </tr>
+        <tr>
+          <td>提示 <code>fatal: not a git repository</code></td>
+          <td>当前目录不在仓库里</td>
+          <td><code>cd</code> 到正确目录，或 <code>git init</code></td>
+        </tr>
+        <tr>
+          <td>提示 <code>You are in 'detached HEAD' state</code></td>
+          <td>你切到了某个提交而不是分支上</td>
+          <td>要保留改动就 <code>git switch -c 新分支名</code>；不要就 <code>git switch main</code></td>
+        </tr>
+        <tr>
+          <td>提示 <code>Your local changes would be overwritten</code></td>
+          <td>有未提交的改动，切分支会覆盖</td>
+          <td><code>git stash</code> 存起来 → 切分支 → <code>git stash pop</code></td>
+        </tr>
+        <tr>
+          <td><code>pull</code> 后满屏 <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code></td>
+          <td>发生冲突，正常现象</td>
+          <td>见第 09 章五步流程，或 <code>git merge --abort</code> 回退</td>
+        </tr>
+        <tr>
+          <td>误 <code>reset --hard</code> 丢了一个提交</td>
+          <td>历史还在，只是分支指针不指它了</td>
+          <td><code>git reflog</code> 找哈希 → <code>git reset --hard 哈希</code></td>
+        </tr>
+        <tr>
+          <td>误删了分支</td>
+          <td>同理，提交还在</td>
+          <td><code>git reflog</code> 找到 → <code>git branch 分支名 哈希</code></td>
+        </tr>
+        <tr>
+          <td><code>git lg</code> 这类别名打字没反应</td>
+          <td>缩进/引号在 shell 里被吃掉了</td>
+          <td>给带空格的别名值加引号，重新执行一次 config</td>
+        </tr>
+        <tr>
+          <td>仓库莫名其妙变得巨大</td>
+          <td>曾提交过视频/数据集，即使后来删了历史里还在</td>
+          <td>用 <a href="https://github.com/newren/git-filter-repo" target="_blank" rel="noopener">git-filter-repo</a> 清理历史，或直接重建仓库</td>
+        </tr>
+        <tr>
+          <td>换电脑后提交记录不是自己的</td>
+          <td><code>user.email</code> 和账号邮箱不一致</td>
+          <td>改对 email；已有提交需要 rebase 改作者，或用 GitHub 的邮箱关联</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>一页速查卡</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th style="width:34%">我想……</th><th>命令</th></tr></thead>
+      <tbody>
+        <tr><td>看当前状态</td><td><code>git status</code></td></tr>
+        <tr><td>看改了什么</td><td><code>git diff</code> / <code>git diff --staged</code></td></tr>
+        <tr><td>把改动放进快照</td><td><code>git add 文件</code> → <code>git commit -m "说明"</code></td></tr>
+        <tr><td>看历史</td><td><code>git log --oneline --graph --all</code></td></tr>
+        <tr><td>看某条提交的内容</td><td><code>git show 哈希</code></td></tr>
+        <tr><td>新建分支并切过去</td><td><code>git switch -c 分支名</code></td></tr>
+        <tr><td>切分支</td><td><code>git switch 分支名</code></td></tr>
+        <tr><td>合并分支</td><td><code>git merge 分支名</code>（先切到目标分支）</td></tr>
+        <tr><td>把分支接到最新主干后面</td><td><code>git rebase main</code></td></tr>
+        <tr><td>推到远端</td><td><code>git push</code>（首次要 <code>-u origin 分支名</code>）</td></tr>
+        <tr><td>拉远端更新</td><td><code>git pull</code></td></tr>
+        <tr><td>丢弃一个文件的未提交改动</td><td><code>git restore 文件</code></td></tr>
+        <tr><td>撤出暂存区</td><td><code>git restore --staged 文件</code></td></tr>
+        <tr><td>撤掉最近一次提交但保留改动</td><td><code>git reset --soft HEAD~1</code></td></tr>
+        <tr><td>安全撤销已推送的提交</td><td><code>git revert 哈希</code></td></tr>
+        <tr><td>临时存放改动</td><td><code>git stash -u</code> / <code>git stash pop</code></td></tr>
+        <tr><td>找回误删的东西</td><td><code>git reflog</code></td></tr>
+        <tr><td>放弃冲突合并</td><td><code>git merge --abort</code></td></tr>
+        <tr><td>打个版本标签</td><td><code>git tag -a v1.0.0 -m "说明"</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>学习路线：接下来学什么</h3>
+  <div class="cards">
+    <div class="card">
+      <div class="ct"><span class="ic">第一周</span>练熟日常循环</div>
+      <p>拿一个自己的真实项目（哪怕是文档夹）建仓库，每天提交。目标是 <code>status / add / commit / log / diff</code> 不用查。</p>
+    </div>
+    <div class="card">
+      <div class="ct"><span class="ic">第二周</span>分支与撤销</div>
+      <p>刻意练习：每做一个改动就开分支，做完合并再删。故意把东西改坏，用第 08 章的方法救回来。</p>
+    </div>
+    <div class="card">
+      <div class="ct"><span class="ic">第三周</span>上远程</div>
+      <p>推到 GitHub，试试 Pull Request 流程。哪怕一个人开发，也用 PR 走一遍，习惯会形成。</p>
+    </div>
+    <div class="card">
+      <div class="ct"><span class="ic">之后</span>按需深入</div>
+      <p>Git Hooks（提交前自动检查）、CI/CD 集成、<code>bisect</code>、<code>worktree</code>、submodule。碰到再学，不用提前背。</p>
+    </div>
+  </div>
+
+  <div class="box box-tip">
+    <span class="bt">最后一条建议</span>
+    <p><strong>不要试图背命令。</strong>把 <code>git status</code> 当作你的方向盘——它几乎每次都会告诉你"下一步该敲什么"。真正需要记住的只有两件事：四个区域的位置关系，以及"提交过的东西丢不了"。</p>
+  </div>
+
+  <div class="chapnav">
+    <a href="#ch0">← 回到开头</a>
+    <a href="#ch8">再读一遍撤销那章 →</a>
+  </div>
+
+  <div class="footer">
+    Git 教程 · 单文件离线版 · 所有命令均在 Git 2.23+ 验证<br>
+    遇到本教程没覆盖的情况，<code>git help 命令名</code> 是最快的答案。中文文档：<a href="https://git-scm.com/book/zh/v2" target="_blank" rel="noopener">Pro Git 第二版（免费）</a>
+  </div>
+
+</main>
+</div>
+<button id="totop" aria-label="回到顶部">↑</button>
+<script>
+(function(){
+  'use strict';
+
+  function esc(s){
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  var KW = /^(git|cd|mkdir|echo|sudo|apt|apt-get|bash|if|then|fi|for|do|done|true|false|node|python|code|ls|rm|cp|mv|cat|ssh|npm|pip|export|alias)$/;
+
+  function highlight(src){
+    var re = /(#[^\n]*)|('[^'\n]*'|"[^"\n]*")|(\d+\.?\d*)|([A-Za-z_][A-Za-z0-9_.\-]*)/g;
+    var out = '', last = 0, m;
+    while ((m = re.exec(src)) !== null) {
+      var gap = src.slice(last, m.index);
+      out += esc(gap);
+      var raw = m[0], e = esc(raw);
+      if (m[1]) {
+        out += '<span class="c">' + e + '</span>';
+      } else if (m[2]) {
+        out += '<span class="s">' + e + '</span>';
+      } else if (m[3]) {
+        out += '<span class="n">' + e + '</span>';
+      } else if (KW.test(raw)) {
+        out += '<span class="k">' + e + '</span>';
+      } else if (/git\s+$/.test(gap)) {
+        out += '<span class="f">' + e + '</span>';
+      } else {
+        out += e;
+      }
+      last = re.lastIndex;
+    }
+    return out + esc(src.slice(last));
+  }
+
+  /* ---- 语法高亮 ---- */
+  var blocks = document.querySelectorAll('.cb');
+  for (var i = 0; i < blocks.length; i++) {
+    var pre = blocks[i].querySelector('pre');
+    if (!pre || pre.hasAttribute('data-nohl')) continue;
+    var langEl = blocks[i].querySelector('.lang');
+    var lang = langEl ? langEl.textContent.trim() : '';
+    if (lang === 'text') continue;
+    var src = pre.textContent;
+    pre.innerHTML = highlight(src);
+  }
+
+  /* ---- 代码复制 ---- */
+  function copyText(text, cb){
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function(){ cb(true); }, function(){ cb(fallback(text)); });
+    } else {
+      cb(fallback(text));
+    }
+  }
+  function fallback(text){
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.top = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (err) { return false; }
+  }
+
+  var cps = document.querySelectorAll('.cb .cp');
+  for (var j = 0; j < cps.length; j++) {
+    cps[j].addEventListener('click', function(){
+      var btn = this;
+      var pre = btn.closest('.cb').querySelector('pre');
+      copyText(pre.textContent, function(ok){
+        btn.textContent = ok ? '已复制' : '复制失败';
+        btn.classList.toggle('done', ok);
+        setTimeout(function(){ btn.textContent = '复制'; btn.classList.remove('done'); }, 1400);
+      });
+    });
+  }
+
+  /* ---- 阅读进度 ---- */
+  var prog = document.getElementById('progress');
+  var totop = document.getElementById('totop');
+  function onScroll(){
+    var h = document.documentElement;
+    var max = h.scrollHeight - h.clientHeight;
+    var p = max > 0 ? (h.scrollTop || document.body.scrollTop) / max : 0;
+    if (prog) prog.style.width = Math.min(100, Math.max(0, p * 100)).toFixed(1) + '%';
+    if (totop) totop.classList.toggle('on', p > 0.04);
+    spy();
+  }
+
+  /* ---- 目录跟随 ---- */
+  var items = document.querySelectorAll('.toc a');
+  var heads = [];
+  for (var k = 0; k < items.length; k++) {
+    var id = items[k].getAttribute('href').slice(1);
+    var el = document.getElementById(id);
+    if (el) heads.push({ el: el, link: items[k] });
+  }
+  var activeLink = null;
+  function spy(){
+    var y = (document.documentElement.scrollTop || document.body.scrollTop) + 130;
+    var cur = null;
+    for (var n = 0; n < heads.length; n++) {
+      if (heads[n].el.offsetTop <= y) cur = heads[n].link;
+    }
+    if (!cur && heads.length) cur = heads[0].link;
+    if (cur && cur !== activeLink) {
+      if (activeLink) activeLink.classList.remove('active');
+      cur.classList.add('active');
+      activeLink = cur;
+    }
+  }
+
+  var raf = false;
+  window.addEventListener('scroll', function(){
+    if (raf) return;
+    raf = true;
+    requestAnimationFrame(function(){ raf = false; onScroll(); });
+  }, { passive: true });
+  window.addEventListener('resize', onScroll);
+
+  /* ---- 移动端目录 ---- */
+  var mb = document.getElementById('menubtn');
+  var sb = document.querySelector('.sidebar');
+  if (mb && sb) {
+    mb.addEventListener('click', function(){ sb.classList.toggle('open'); });
+    for (var q = 0; q < items.length; q++) {
+      items[q].addEventListener('click', function(){ sb.classList.remove('open'); });
+    }
+  }
+
+  if (totop) {
+    totop.addEventListener('click', function(){
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  onScroll();
+})();
+</script>
+</body>
+</html>

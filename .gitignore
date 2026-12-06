@@ -1,7 +1,7 @@
 # 仓库级 .gitignore
 #
 # 各子目录还有自己的 .gitignore（例如 docker/），两者叠加生效。
-# 这里只收「所有主题共用」的忽略规则：系统垃圾、编辑器、本地工作记忆、构建中间产物。
+# 这里只收「所有主题共用」的忽略规则：系统垃圾、编辑器、AI 工具记录、构建中间产物。
 # 不要在这里忽略任何讲义 PDF、实验起始文件或脚本——那些都是要发布的正文。
 
 # ---------- 系统 ----------
@@ -26,9 +26,31 @@ $RECYCLE.BIN/
 # 打开 PDF / Word 时生成的锁文件（Windows：~$xxx.docx）
 ~$*
 
-# ---------- 本地工作记忆 ----------
-# WorkBuddy 的项目记忆目录，不随仓库发布
+# ---------- AI 工具与本地工作记忆 ----------
+# 各类 AI 编码助手的记忆、会话记录、索引缓存：只属于本机，一律不进仓库。
+# 这些目录里会有对话原文、本地绝对路径、临时草稿，推上去既没用又容易泄隐私。
 .workbuddy/
+.claude/
+.codebuddy/
+.cursor/
+.windsurf/
+.continue/
+.trae/
+.kiro/
+.gemini/
+.qoder/
+.codeium/
+.specstory/
+# aider 的配置与历史（.aider.conf.yml / .aider.chat.history.md 等）
+.aider*
+
+# 说明类文件（AGENTS.md / CLAUDE.md / .cursorrules 等）是写给人和 AI 看的项目约定，
+# 属于正文，不在此封印；要忽略时单独加，别用通配。
+
+# 会话与日志残留
+*.chatlog
+*.session.json
+*.log
 
 # ---------- Node（重建 PDF 时才需要） ----------
 node_modules/

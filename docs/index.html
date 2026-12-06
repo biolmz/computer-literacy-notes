@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>资料下载 · 计算机教程</title>
+<meta name="description" content="Git 入门实验讲义、Docker 入门教程的整包下载，PDF 与实验起始文件打包在一个压缩包里。">
+<style>
+:root{
+  --bg:#fbfbf9;
+  --panel:#ffffff;
+  --ink:#1b1d21;
+  --ink2:#474d55;
+  --ink3:#79818b;
+  --line:#e4e6ea;
+  --line2:#eef0f3;
+  --accent:#d94f04;
+  --accent2:#b23f02;
+  --accent-soft:#fff3ea;
+  --soft:#f5f6f8;
+  --sans:"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Code","JetBrains Mono",Consolas,"Courier New",monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font-family:var(--sans);font-size:15.5px;line-height:1.78;
+  -webkit-font-smoothing:antialiased;
+}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+
+/* ---------- topbar ---------- */
+.topbar{position:sticky;top:0;z-index:60;background:rgba(251,251,249,.92);
+  backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.tb-in{max-width:920px;margin:0 auto;padding:0 28px;height:54px;display:flex;align-items:center;gap:12px}
+.logo{font-weight:700;font-size:16px;letter-spacing:.2px;color:var(--ink)}
+.logo:hover{text-decoration:none}
+.logo .dot{color:var(--accent);margin:0 2px}
+.tb-sub{font-size:12.5px;color:var(--ink3)}
+.tb-right{margin-left:auto;font-size:13px;color:var(--ink3)}
+
+/* ---------- layout ---------- */
+.wrap{max-width:920px;margin:0 auto;padding:0 28px 90px}
+
+/* ---------- hero ---------- */
+.hero{padding:52px 0 34px;border-bottom:1px solid var(--line)}
+.kicker{
+  display:inline-block;font-size:11.5px;font-weight:600;letter-spacing:1.6px;
+  color:var(--accent);background:var(--accent-soft);border-radius:99px;
+  padding:3px 12px;margin:0 0 16px;
+}
+.hero h1{margin:0 0 12px;font-size:33px;line-height:1.3;letter-spacing:-.4px;font-weight:700}
+.hero p{margin:0;max-width:640px;color:var(--ink2);font-size:15px}
+
+/* ---------- list ---------- */
+.sec-t{
+  display:flex;align-items:baseline;gap:10px;margin:38px 0 16px;
+  font-size:12px;letter-spacing:1.4px;color:var(--ink3);
+  text-transform:uppercase;font-weight:600;
+}
+.sec-t span{font-weight:400;letter-spacing:0;text-transform:none;font-size:12.5px;color:var(--ink3)}
+
+.item{
+  display:flex;align-items:flex-start;gap:18px;
+  background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  padding:20px 22px;margin-bottom:12px;min-height:112px;
+  transition:border-color .16s ease,box-shadow .16s ease,transform .16s ease;
+}
+.item:hover{
+  border-color:#d7dae0;box-shadow:0 4px 18px rgba(28,31,38,.055);transform:translateY(-1px);
+}
+.ico{
+  flex:0 0 auto;width:46px;height:46px;border-radius:10px;
+  background:var(--accent-soft);display:grid;place-items:center;
+  border:1px solid #f6e2d2;
+}
+.ico svg{width:24px;height:24px;display:block}
+.meta{flex:1 1 0;min-width:0}
+.fname{
+  font-family:var(--mono);font-size:15px;font-weight:600;color:var(--ink);
+  word-break:break-all;line-height:1.5;
+}
+.desc{margin:4px 0 0;color:var(--ink2);font-size:14px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tag{
+  font-size:11.5px;color:var(--ink3);background:var(--soft);
+  border-radius:5px;padding:2px 8px;font-family:var(--mono);
+}
+.tag.b{color:var(--accent2);background:var(--accent-soft)}
+
+/* ---------- button ---------- */
+.dl{
+  flex:0 0 auto;align-self:center;
+  display:inline-flex;align-items:center;gap:7px;
+  background:var(--accent);color:#fff;border:0;border-radius:8px;
+  padding:10px 18px;font-size:14px;font-weight:600;font-family:var(--sans);
+  cursor:pointer;white-space:nowrap;text-decoration:none;
+  transition:background .14s ease,transform .14s ease;
+}
+.dl:hover{background:var(--accent2);text-decoration:none;color:#fff}
+.dl:active{transform:translateY(1px)}
+.dl svg{width:15px;height:15px;display:block}
+.dl .sz{font-weight:400;opacity:.8;font-size:12.5px;font-family:var(--mono)}
+
+/* ---------- notes ---------- */
+.note{
+  margin-top:34px;background:var(--panel);border:1px solid var(--line);
+  border-radius:12px;padding:22px 24px;
+}
+.note h3{margin:0 0 12px;font-size:14px;letter-spacing:.2px}
+.note ul{margin:0;padding-left:20px;color:var(--ink2);font-size:14px}
+.note li{margin:6px 0}
+.note li:last-child{margin-bottom:0}
+code{
+  font-family:var(--mono);font-size:13px;background:var(--soft);
+  padding:1px 6px;border-radius:5px;color:var(--ink);
+}
+
+footer{
+  max-width:920px;margin:0 auto;padding:26px 28px 46px;
+  border-top:1px solid var(--line);color:var(--ink3);font-size:12.5px;
+  display:flex;flex-wrap:wrap;gap:6px 18px;
+}
+
+@media (max-width:640px){
+  .wrap{padding:0 20px 70px}
+  .hero{padding:36px 0 26px}
+  .hero h1{font-size:26px}
+  .item{flex-wrap:wrap;padding:18px}
+  .ico{width:40px;height:40px}
+  .dl{width:100%;justify-content:center;margin-top:4px}
+  footer{padding:22px 20px 40px}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="tb-in">
+    <span class="logo">计算机教程<span class="dot">·</span></span>
+    <span class="tb-sub">讲义打包下载</span>
+    <span class="tb-right">2 个压缩包 · 共 19.8 MB</span>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <section class="hero">
+    <p class="kicker">DOWNLOAD</p>
+    <h1>整包下载，解压就能用</h1>
+    <p>每套讲义的 PDF 和实验起始文件打在一个压缩包里，不用一份份点。文件直接放在本站，不跳转网盘、不需要登录。</p>
+  </section>
+
+  <div class="sec-t">文件列表 <span>按目录顺序</span></div>
+
+  <!-- 新增文件：把压缩包放进仓库根目录的 download/，再复制一个 <div class="item">…</div> 整块，
+       改 href（相对本页即 ../download/文件名，中文名可直接写）、.fname、.desc、.tags 和按钮里的体积即可。 -->
+
+  <div class="item">
+    <div class="ico" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#d94f04" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 4.5h5.2l1.8 2H20a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1z"/>
+        <path d="M12 9.5v6.2"/><path d="M9.4 13.2 12 15.8l2.6-2.6"/>
+      </svg>
+    </div>
+    <div class="meta">
+      <div class="fname">Git入门实验讲义.rar</div>
+      <p class="desc">九册实验讲义的全套 PDF，含实验 01–08 的起始文件 <code>setup.ps1</code> 与 <code>setup.sh</code>。</p>
+      <div class="tags">
+        <span class="tag b">.rar</span>
+        <span class="tag">9 册 PDF</span>
+        <span class="tag">8 个实验</span>
+        <span class="tag">3~4 h</span>
+        <span class="tag">需 WinRAR / 7-Zip</span>
+      </div>
+    </div>
+    <a class="dl" href="../download/Git入门实验讲义.rar" download>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/>
+      </svg>
+      下载 <span class="sz">15.7 MB</span>
+    </a>
+  </div>
+
+  <div class="item">
+    <div class="ico" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#d94f04" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 4.5h5.2l1.8 2H20a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5.5a1 1 0 0 1 1-1z"/>
+        <path d="M12 9.5v6.2"/><path d="M9.4 13.2 12 15.8l2.6-2.6"/>
+      </svg>
+    </div>
+    <div class="meta">
+      <div class="fname">docker.rar</div>
+      <p class="desc">Docker 入门教程主册 + 六个实验分册，从第一个容器到 Compose 多容器编排。</p>
+      <div class="tags">
+        <span class="tag b">.rar</span>
+        <span class="tag">7 册 PDF</span>
+        <span class="tag">6 个实验</span>
+        <span class="tag">约 3 h</span>
+        <span class="tag">需 WinRAR / 7-Zip</span>
+      </div>
+    </div>
+    <a class="dl" href="../download/docker.rar" download>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M4 20h16"/>
+      </svg>
+      下载 <span class="sz">4.1 MB</span>
+    </a>
+  </div>
+
+  <div class="note">
+    <h3>下载与解压</h3>
+    <ul>
+      <li>点按钮即可下载，文件保存在浏览器默认的下载目录。<code>.rar</code> 需要 WinRAR、7-Zip 或 Bandizip 解压；Windows 自带的「全部解压缩」打不开。</li>
+      <li>手机上大部分文件管理器直接解压不了，建议先转到电脑，或用 ZArchiver 一类的应用。</li>
+      <li>下载不完整会导致解压报「压缩包已损坏」，删掉重新下一次通常就好。</li>
+      <li>只想看某一册、不想要起始文件的话，可以去各自的讲义目录单独打开 PDF。</li>
+    </ul>
+  </div>
+
+</div>
+
+<footer>
+  <span>计算机教程 · 讲义打包下载</span>
+  <span>逐册清单与学习顺序见仓库 README</span>
+</footer>
+
+</body>
+</html>

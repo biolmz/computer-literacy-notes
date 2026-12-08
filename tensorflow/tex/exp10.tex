@@ -1,0 +1,195 @@
+\documentclass[11pt,openany,UTF8]{ctexbook}
+\input{preamble}
+\graphicspath{{../experiments/exp10/figures/}}
+\begin{document}
+
+\makecover{10}{序列建模：\\用 LSTM 预测时间序列}{让网络记住“刚刚发生了什么”}{图像数据之间彼此独立，时间序列却讲究先后顺序。本实验用一条带噪声的正弦波，把过去 50 个时刻喂给 LSTM，预测下一刻，并尝试滚动预测未来 200 步。}{滑动窗口、LSTM、单步预测、自回归预测}{%
+\item 把一维序列切成“窗口 → 标签”的样本
+\item 搭一个 LSTM 回归模型
+\item 用朴素基线检验模型是否真的学到了东西
+\item 观察多步预测中的误差累积}
+
+\setcounter{chapter}{9}
+\chapter{序列建模：用 LSTM 预测时间序列}
+
+\section{顺序本身就是信息}
+前面的实验里，样本之间可以随意打乱；但在时间序列中，$t$ 时刻的值依赖 $t-1,t-2,\dots$ 的历史。
+循环神经网络（RNN）为此设计了“记忆”：每读入一个时刻，就把当前输入与上一时刻的隐藏状态结合，更新记忆后再传给下一刻。
+
+朴素 RNN 难以记住较远的历史（梯度消失），LSTM 通过输入门、遗忘门、输出门控制信息的写入与保留，
+在实践中能稳定地捕捉几十步甚至上百步的依赖。本实验不推导门控公式，先把 LSTM 当作一个“有记忆的黑盒”用起来，
+重点是掌握序列数据的组织方式。
+
+\begin{goalbox}
+\begin{itemize}
+  \item 会用滑动窗口把序列转成监督学习样本；
+  \item 理解 LSTM 输入形状 \code{(batch, timesteps, features)}；
+  \item 会用朴素基线判断模型是否有效；
+  \item 能解释多步滚动预测为什么误差会累积。
+\end{itemize}
+\end{goalbox}
+
+\section{实验文件}
+\begin{lstlisting}[style=shell]
+experiments/exp10/
+  exp10_lstm_series.py
+  data/sine_series.csv        <- t,value 两列
+  figures/series.png
+  figures/lstm_loss.png
+  figures/lstm_forecast.png
+  output.txt
+\end{lstlisting}
+
+\section{动手实验}
+
+\step{Step 1：生成并切分序列}
+序列由两个不同周期的正弦波叠加，再加少量噪声：
+
+\begin{lstlisting}[style=tfpy]
+T = 1500
+series = (np.sin(2 * np.pi * t / 100.0)
+          + 0.35 * np.sin(2 * np.pi * t / 37.0)
+          + np.random.normal(0, 0.08, size=T))
+n_train, n_val = 1000, 200
+train, val, test = series[:n_train], series[n_train:n_train+n_val], series[n_train+n_val:]
+\end{lstlisting}
+
+\begin{outputbox}
+序列长度: 1500  最小值: -1.459  最大值: 1.484
+训练 / 验证 / 测试: 1000 200 300
+\end{outputbox}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.98\textwidth]{series.png}
+\caption{原始序列与按时间顺序的划分}
+\end{figure}
+
+时间序列\term{绝不能随机打乱}再划分，否则“未来”会混进训练集，指标会虚高。这里严格按时间先后切分。
+
+\step{Step 2：滑动窗口}
+用过去 50 个点预测第 51 个点，窗口每次右移一格：
+
+\begin{lstlisting}[style=tfpy]
+WINDOW = 50
+def make_windows(data, window):
+    X, y = [], []
+    for i in range(len(data) - window):
+        X.append(data[i:i + window])
+        y.append(data[i + window])
+    return np.array(X)[..., None], np.array(y)
+
+x_train, y_train = make_windows(train, WINDOW)
+\end{lstlisting}
+
+\begin{outputbox}
+x_train: (950, 50, 1)  y_train: (950,)
+含义: 每条样本是 50 个时间步，预测第 51 个时间步
+\end{outputbox}
+
+输入形状 \code{(样本数, 时间步, 特征数)} 是 Keras 循环层的固定要求。这里每个时刻只有一个数值，所以特征数为 1。
+
+\step{Step 3：搭建并训练 LSTM}
+\begin{lstlisting}[style=tfpy]
+model = tf.keras.Sequential([
+    tf.keras.layers.LSTM(32, input_shape=(WINDOW, 1)),
+    tf.keras.layers.Dense(1),
+])
+model.compile(optimizer=tf.keras.optimizers.Adam(0.005), loss="mse")
+history = model.fit(x_train, y_train, validation_data=(x_val, y_val),
+                    epochs=30, batch_size=32, verbose=0)
+\end{lstlisting}
+
+\begin{outputbox}
+Total params: 4,385
+Trainable params: 4,385
+epoch  0: loss = 0.13083  val_loss = 0.01685
+epoch  4: loss = 0.01221  val_loss = 0.01119
+epoch  9: loss = 0.00990  val_loss = 0.01068
+epoch 19: loss = 0.00965  val_loss = 0.00965
+epoch 29: loss = 0.00878  val_loss = 0.00947
+\end{outputbox}
+
+LSTM 的 4352 个参数来自四个门：$4\times((1+32)\times32+32)$，再加输出层 33 个。
+损失从 0.13 迅速降到 0.009，第 10 轮之后基本平稳。
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.62\textwidth]{lstm_loss.png}
+\caption{训练与验证损失（对数坐标）}
+\end{figure}
+
+\step{Step 4：和朴素基线比一比}
+如果模型连“把上一个值原样搬过来”都赢不了，就说明它没学到东西：
+
+\begin{lstlisting}[style=tfpy]
+pred_test = model.predict(x_test, verbose=0).ravel()
+mse_model = np.mean((pred_test - y_test) ** 2)
+naive = x_test[:, -1, 0]              # 用最后一个观测值当预测
+mse_naive = np.mean((naive - y_test) ** 2)
+\end{lstlisting}
+
+\begin{outputbox}
+LSTM  单步预测 MSE : 0.00896  RMSE: 0.0947
+朴素基线（滞后一阶）MSE: 0.01567  RMSE: 0.1252
+\end{outputbox}
+
+LSTM 的误差比基线低约 43\%。基线只能机械地重复上一个值，而 LSTM 学会了把两个正弦分量叠加起来的规律。
+
+\step{Step 5：滚动预测未来 200 步}
+真正的预测场景里没有真实值可喂，只能把预测值再送回模型：
+
+\begin{lstlisting}[style=tfpy]
+seed = test[:WINDOW].copy()
+future = []
+for _ in range(200):
+    nxt = float(model.predict(seed.reshape(1, WINDOW, 1), verbose=0)[0, 0])
+    future.append(nxt)
+    seed = np.append(seed[1:], nxt)     # 窗口右移，末端填预测值
+\end{lstlisting}
+
+\begin{outputbox}
+滚动预测 200 步 MSE: 0.066
+前 5 步预测: [-0.396 -0.447 -0.489 -0.52  -0.544]
+前 5 步真实: [-0.316 -0.321 -0.583 -0.42  -0.37 ]
+\end{outputbox}
+
+滚动预测的 MSE 是单步的 7 倍多。原因很直观：第一步的小误差会进入下一步的输入，下一步再放大它，
+如此循环，误差像滚雪球一样累积。
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.98\textwidth]{lstm_forecast.png}
+\caption{左：测试集单步预测；右：自回归滚动预测未来 200 步}
+\end{figure}
+
+左图里预测曲线几乎与真实曲线重合；右图的前 100 步还能跟上相位，之后振幅和周期开始漂移。
+这不是代码错误，而是自回归预测的固有性质。
+
+\section{常见错误与排查}
+\begin{warnbox}
+\begin{enumerate}
+  \item \textbf{打乱序列。} 用 \code{shuffle} 处理时间序列会破坏时序，训练结果毫无意义。
+  \item \textbf{用未来数据做特征。} 例如用 $t+1$ 的值预测 $t+1$，属于数据泄漏。
+  \item \textbf{训练与推理的输入形状不一致。} 训练用 50 步，预测时只给 10 步会直接报错。
+  \item \textbf{不做缩放。} 数值范围很大时（如股价），先用训练集的均值方差标准化。
+\end{enumerate}
+\end{warnbox}
+
+\section{练习}
+\begin{enumerate}
+  \item 把窗口从 50 改成 20、100，比较单步 MSE。
+  \item 堆叠两层 \code{LSTM(32, return_sequences=True)} + \code{LSTM(32)}，观察是否更好。
+  \item 改成“用过去 50 步预测未来 5 步”，输出层改为 \code{Dense(5)}。
+  \item 给序列加一个线性趋势项，观察模型能否外推趋势。
+  \item 画出滚动预测 500 步的结果，讨论误差累积的速度。
+\end{enumerate}
+
+\section{小结}
+\begin{itemize}
+  \item 序列建模的第一步是构造窗口样本，形状为 \code{(batch, timesteps, features)}；
+  \item LSTM 通过门控保存历史信息，适合中短程依赖；
+  \item 单步预测要与朴素基线对比，才能证明模型有效；
+  \item 自回归多步预测会累积误差，预测越长越不可靠。
+\end{itemize}
+
+下一个实验回到图像，讨论一个工程问题：训练好的模型如何保存、导出，并在不同设备上高效运行。
+
+\end{document}

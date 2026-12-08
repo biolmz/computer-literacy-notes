@@ -1,0 +1,100 @@
+2026-12-07 12:17:57.267258: E tensorflow/stream_executor/cuda/cuda_driver.cc:351] failed call to cuInit: UNKNOWN ERROR (303)
+
+==========================================================
+1. 环境体检
+==========================================================
+Python 版本 : 3.7.16
+TensorFlow  : 2.1.0
+Eager 模式  : True
+可用 GPU 数量: 0
+CPU 设备    : ['/physical_device:CPU:0']
+
+==========================================================
+2. 创建张量
+==========================================================
+标量: tf.Tensor(3.14, shape=(), dtype=float32)
+向量: tf.Tensor([1. 2. 3.], shape=(3,), dtype=float32)
+矩阵:
+tf.Tensor(
+[[1. 2.]
+ [3. 4.]], shape=(2, 2), dtype=float32)
+matrix 的形状 shape = (2, 2)  维度 ndim = 2  类型 dtype = <dtype: 'float32'>
+
+tf.zeros((2,3)):
+ tf.Tensor(
+[[0. 0. 0.]
+ [0. 0. 0.]], shape=(2, 3), dtype=float32)
+tf.ones((3,)): tf.Tensor([1. 1. 1.], shape=(3,), dtype=float32)
+tf.fill((2,2), 7.0):
+ tf.Tensor(
+[[7. 7.]
+ [7. 7.]], shape=(2, 2), dtype=float32)
+tf.range(0,10,2): tf.Tensor([0 2 4 6 8], shape=(5,), dtype=int32)
+tf.random.uniform((2,3)):
+ tf.Tensor(
+[[0.15012848 0.63992536 0.81787777]
+ [0.34572172 0.99661934 0.64152765]], shape=(2, 3), dtype=float32)
+
+NumPy 数组 -> 张量: <dtype: 'int32'> (2, 3)
+
+==========================================================
+3. 张量的阶（rank）
+==========================================================
+rank0 标量     shape=()  ndim=0  元素个数=1
+rank1 向量     shape=(3,)  ndim=1  元素个数=3
+rank2 矩阵     shape=(2, 2)  ndim=2  元素个数=4
+rank3 三阶     shape=(2, 3, 4)  ndim=3  元素个数=24
+
+==========================================================
+4. 索引与切片
+==========================================================
+x =
+ tf.Tensor(
+[[1 2 3]
+ [4 5 6]
+ [7 8 9]], shape=(3, 3), dtype=int32)
+x[0]        -> tf.Tensor([1 2 3], shape=(3,), dtype=int32)
+x[:, 1]     -> tf.Tensor([2 5 8], shape=(3,), dtype=int32)
+x[0:2, 1:]  ->
+ tf.Tensor(
+[[2 3]
+ [5 6]], shape=(2, 2), dtype=int32)
+x[..., -1]  -> tf.Tensor([3 6 9], shape=(3,), dtype=int32)
+
+==========================================================
+5. dtype 与类型转换
+==========================================================
+整型张量: tf.Tensor([1 2 3], shape=(3,), dtype=int32) <dtype: 'int32'>
+tf.cast 之后: tf.Tensor([1. 2. 3.], shape=(3,), dtype=float32) <dtype: 'float32'>
+注意：float32 是 TensorFlow 的默认浮点类型
+整型 + 浮点 触发异常: InvalidArgumentError -> cannot compute AddV2 as input #1(zero-based) was expected to be a int32 tensor b
+
+==========================================================
+6. tf.Variable
+==========================================================
+初始值:
+ <tf.Variable 'w:0' shape=(2, 2) dtype=float32, numpy=
+array([[1., 2.],
+       [3., 4.]], dtype=float32)>
+trainable = True
+assign(w*2) 之后:
+ <tf.Variable 'w:0' shape=(2, 2) dtype=float32, numpy=
+array([[2., 4.],
+       [6., 8.]], dtype=float32)>
+修改单个元素后:
+ <tf.Variable 'w:0' shape=(2, 2) dtype=float32, numpy=
+array([[100.,   4.],
+       [  6.,   8.]], dtype=float32)>
+
+==========================================================
+7. 张量 <-> NumPy
+==========================================================
+t.numpy() 得到: <class 'numpy.ndarray'> float32
+修改 NumPy 数组后张量不变:
+ [[1. 2.]
+ [3. 4.]]
+np.array(t) 也可以: (2, 2)
+
+已保存图像: C:\Users\Kael\Desktop\tensorflow\experiments\exp01\figures\tensor_basics.png
+
+实验 01 运行完毕。

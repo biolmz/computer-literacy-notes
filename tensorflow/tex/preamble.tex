@@ -1,0 +1,215 @@
+% ============================================================
+%  TensorFlow 动手实验教程 —— 共享排版样式
+%  编译：xelatex（需 ctex、tcolorbox、listings）
+% ============================================================
+\usepackage[a4paper,top=2.5cm,bottom=2.4cm,left=2.5cm,right=2.2cm,headsep=0.7cm,footskip=0.9cm]{geometry}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage[most]{tcolorbox}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\usepackage{etoolbox}
+\usepackage{needspace}
+\usepackage[hidelinks,bookmarksnumbered]{hyperref}
+
+% ---------- 配色 ----------
+\definecolor{tfblue}{RGB}{23,78,140}
+\definecolor{tfblueLight}{RGB}{232,240,249}
+\definecolor{tfteal}{RGB}{0,110,127}
+\definecolor{tforange}{RGB}{193,84,21}
+\definecolor{tfgray}{RGB}{92,92,92}
+\definecolor{codebg}{RGB}{248,248,245}
+\definecolor{codeframe}{RGB}{214,214,208}
+
+% ---------- 字体 ----------
+\setmainfont{SimSun}[BoldFont=SimHei,ItalicFont=KaiTi]
+\setsansfont{Microsoft YaHei}[BoldFont=Microsoft YaHei]
+\setmonofont{NSimSun}
+\linespread{1.38}
+\setlength{\parindent}{2em}
+\setlength{\parskip}{0.15em}
+
+% ---------- 页眉页脚 ----------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\sffamily\footnotesize\color{tfgray}TensorFlow 动手实验教程}
+\fancyhead[R]{\sffamily\footnotesize\color{tfgray}\leftmark}
+\fancyfoot[C]{\sffamily\small\color{tfgray}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{tfblue!35}\leaders\hrule height \headrulewidth\hfill}}
+\fancypagestyle{plain}{%
+  \fancyhf{}%
+  \fancyfoot[C]{\sffamily\small\color{tfgray}\thepage}%
+  \renewcommand{\headrulewidth}{0pt}}
+
+% ---------- 标题格式 ----------
+\ctexset{
+  chapter = {
+    name = {实验 },
+    number = {\ifnum\value{chapter}<10 0\fi\arabic{chapter}},
+    format = {\huge\sffamily\bfseries\color{tfblue}},
+    nameformat = {\Large\sffamily\bfseries\color{tfgray}},
+    aftername = {\quad},
+    aftertitle = {\par\vspace{6pt}{\color{tfblue}\rule{\linewidth}{1.3pt}}},
+    beforeskip = 6pt,
+    afterskip = 24pt
+  },
+  section = {
+    format = {\Large\sffamily\bfseries\color{tfblue}},
+    aftername = {\quad},
+    beforeskip = 18pt,
+    afterskip = 8pt
+  },
+  subsection = {
+    format = {\large\sffamily\bfseries\color{black!85}},
+    aftername = {\quad},
+    beforeskip = 12pt,
+    afterskip = 4pt
+  }
+}
+% 章标题下的装饰线已通过 chapter/aftertitle 实现
+
+% ---------- 图表标题 ----------
+\captionsetup{font=small,labelfont={bf,sf,color=tfblue},labelsep=quad,skip=6pt}
+\captionsetup[table]{position=top}
+
+% ---------- 代码样式 ----------
+\lstdefinestyle{tfpy}{
+  language=Python,
+  basicstyle=\footnotesize\ttfamily,
+  keywordstyle=\color{tfblue}\bfseries,
+  commentstyle=\color{tfteal!85!black},
+  stringstyle=\color{tforange},
+  numberstyle=\scriptsize\color{gray!80},
+  numbers=left,
+  numbersep=9pt,
+  frame=single,
+  rulecolor=\color{codeframe},
+  backgroundcolor=\color{codebg},
+  breaklines=true,
+  breakatwhitespace=false,
+  showstringspaces=false,
+  tabsize=4,
+  columns=fullflexible,
+  keepspaces=true,
+  xleftmargin=18pt,
+  framexleftmargin=16pt,
+  aboveskip=8pt,
+  belowskip=8pt,
+  extendedchars=true,
+  literate={-}{{-}}1
+}
+\lstdefinestyle{shell}{
+  language=bash,
+  basicstyle=\footnotesize\ttfamily,
+  keywordstyle=\color{tfblue}\bfseries,
+  commentstyle=\color{tfgray},
+  frame=single,
+  rulecolor=\color{codeframe},
+  backgroundcolor=\color{black!4},
+  breaklines=true,
+  columns=fullflexible,
+  xleftmargin=6pt,
+  framexleftmargin=4pt,
+  aboveskip=8pt,
+  belowskip=8pt
+}
+\lstdefinestyle{inlinecode}{
+  basicstyle=\ttfamily\small,
+  backgroundcolor=\color{black!7},
+  keepspaces=true,
+  columns=fullflexible,
+  breaklines=false
+}
+\newcommand{\code}[1]{\textcolor{tfblue!85!black}{\texttt{\detokenize{#1}}}}
+
+% 避免代码块在页底只留一两行
+\BeforeBeginEnvironment{lstlisting}{\needspace{7\baselineskip}}
+
+% ---------- 提示框 ----------
+\newtcolorbox{goalbox}[1][本实验目标]{
+  enhanced,breakable,colback=tfblueLight,colframe=tfblue!55!black,
+  boxrule=0.6pt,arc=2pt,left=11pt,right=11pt,top=8pt,bottom=8pt,
+  title={\sffamily\bfseries #1},fonttitle=\small,coltitle=white,colbacktitle=tfblue!80!black,
+  attach boxed title to top left={xshift=10pt,yshift=-2.6mm},
+  boxed title style={arc=1pt,boxrule=0pt},
+  top=13pt
+}
+\newtcolorbox{notebox}[1][原理补充]{
+  enhanced,breakable,colback=white,colframe=tfgray!45,
+  boxrule=0.5pt,arc=1pt,left=10pt,right=10pt,top=7pt,bottom=7pt,
+  title={\sffamily\bfseries\small #1},coltitle=tfgray,colbacktitle=black!5,
+  attach boxed title to top left={xshift=8pt,yshift=-2.4mm},
+  boxed title style={arc=0pt,boxrule=0pt},
+  top=12pt
+}
+\newtcolorbox{warnbox}[1][常见坑点]{
+  enhanced,breakable,colback=tforange!4,colframe=tforange!60!black,
+  boxrule=0.5pt,arc=1pt,left=10pt,right=10pt,top=7pt,bottom=7pt,
+  title={\sffamily\bfseries\small #1},coltitle=white,colbacktitle=tforange!80!black,
+  attach boxed title to top left={xshift=8pt,yshift=-2.4mm},
+  boxed title style={arc=0pt,boxrule=0pt},
+  top=12pt
+}
+\newtcblisting{outputbox}[1][运行输出]{
+  enhanced,breakable,listing only,
+  colback=black!4,colframe=codeframe,
+  boxrule=0.5pt,arc=1pt,left=7pt,right=7pt,top=5pt,bottom=5pt,
+  title={\sffamily\bfseries\scriptsize #1},coltitle=tfgray,colbacktitle=black!8,
+  top=10pt,
+  listing options={basicstyle=\ttfamily\scriptsize,columns=fullflexible,
+    keepspaces=true,breaklines=true,showstringspaces=false,extendedchars=true,
+    aboveskip=0pt,belowskip=0pt,literate={-}{{-}}1}
+}
+
+% ---------- 封面 ----------
+\newcommand{\makecover}[6]{%
+\begin{titlepage}
+\thispagestyle{empty}
+\begin{tcolorbox}[enhanced,colback=tfblue,colframe=tfblue,sharp corners,boxrule=0pt,
+  left=16pt,right=16pt,top=9pt,bottom=9pt,width=\textwidth]
+{\color{white}\sffamily\large TensorFlow 动手实验教程\quad·\quad 从零开始的深度学习}
+\end{tcolorbox}
+\vspace{1.9cm}
+{\sffamily\color{tfgray}\Large EXPERIMENT #1}\\[8pt]
+{\sffamily\bfseries\color{tfblue}\fontsize{33}{39}\selectfont #2}\\[12pt]
+{\sffamily\Large\color{black!72} #3}\\[10pt]
+{\color{tfblue!70}\rule{\textwidth}{1.2pt}}
+\vspace{0.55cm}
+
+{\large\color{black!80}{\raggedright #4\par}}
+\vspace{0.85cm}
+{\noindent\sffamily\small\color{tfgray}本实验路线}\\[5pt]
+{\noindent\color{tfblue}\rule{3.4cm}{1.1pt}}
+\begin{itemize}[leftmargin=1.5em,itemsep=5pt,topsep=7pt]
+\small #6
+\end{itemize}
+\vfill
+\begin{tcolorbox}[enhanced,colback=black!3,colframe=black!12,sharp corners,
+  boxrule=0.5pt,left=14pt,right=14pt,top=12pt,bottom=12pt]
+\sffamily\small
+\begin{tabular}{@{}p{2.4cm}p{0.35cm}p{10.6cm}@{}}
+运行环境 &：& conda 环境 \texttt{TF2.1}（TensorFlow 2.1.0 / Python 3.7.16）\\[4pt]
+实验主题 &：& #5 \\[4pt]
+配套文件 &：& \texttt{experiments/exp#1/}（源码、数据、图表）\\
+\end{tabular}
+\end{tcolorbox}
+\vspace{1.1cm}
+{\sffamily\small\color{tfgray} 2026 年 12 月\quad·\quad 第 1 版}
+\end{titlepage}
+\setcounter{page}{1}
+}
+
+% ---------- 常用小工具 ----------
+\newcommand{\fig}[3]{%
+\begin{figure}[htbp]\centering
+\includegraphics[width=#2\textwidth]{#1}%
+\caption{#3}\end{figure}}
+\newcommand{\term}[1]{\textbf{\color{tfblue!85!black}#1}}
+\newcommand{\step}[1]{\subsection{#1}}
+\setlist{itemsep=2pt,topsep=4pt,leftmargin=2.2em}

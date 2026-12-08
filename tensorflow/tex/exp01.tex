@@ -1,0 +1,283 @@
+\documentclass[11pt,openany,UTF8]{ctexbook}
+\input{preamble}
+\graphicspath{{../experiments/exp01/figures/}}
+\begin{document}
+
+\makecover{01}{张量：一切数据的容器}{先认识 TensorFlow 里最基本的数据单位}{TensorFlow 的程序可以看成“数据、运算、梯度”三件事，而这三件事都围绕张量展开。本实验从搭环境开始，亲手创建、检查、变换张量，建立“数据如何被 TensorFlow 看见”的直觉。}{张量创建、形状与类型、索引切片、Eager 模式}{%
+\item 搭建并检查 conda 环境 \texttt{TF2.1}
+\item 创建标量、向量、矩阵与三阶张量
+\item 读懂 \texttt{shape}、\texttt{dtype} 与 \texttt{ndim}
+\item 在 \texttt{tf.Variable} 与 NumPy 之间往返}
+
+\chapter{张量：一切数据的容器}
+
+\section{为什么第一课是张量}
+写深度学习程序，归根到底是在做三件事：把数据整理成合适的形状，定义一串运算，然后让机器自动求梯度并更新参数。这三件事在 TensorFlow 里都围绕同一个对象展开——\term{张量}（tensor）。
+
+一个数字是张量，一行数字是张量，一张 $28\times28$ 的灰度图是张量，一批 64 张彩色图片同样是张量。把它们分清楚，后面搭网络时就不会被“输入形状不匹配”“维度对不上”这类错误卡住。本实验不训练任何模型，只做一件事：把张量摸熟。
+
+\begin{goalbox}
+完成本实验后，你应该能够：
+\begin{itemize}
+  \item 说出张量的三个核心属性：形状 shape、类型 dtype、阶 ndim；
+  \item 用 \code{tf.constant} 与 \code{tf.Variable} 创建张量，并解释二者的区别；
+  \item 用索引与切片取出张量的一部分；
+  \item 在 TensorFlow 张量与 NumPy 数组之间自由转换。
+\end{itemize}
+\end{goalbox}
+
+\section{实验环境与文件}
+本教程统一使用 conda 环境 \texttt{TF2.1}，其中安装了 TensorFlow 2.1.0 与 Python 3.7。打开终端（Windows 下可用 Anaconda Prompt），执行：
+
+\begin{lstlisting}[style=shell]
+conda activate TF2.1
+python -c "import tensorflow as tf; print(tf.__version__)"
+\end{lstlisting}
+
+如果最后一行输出 \code{2.1.0}，说明环境就绪。本实验的配套文件如下：
+
+\begin{lstlisting}[style=shell]
+experiments/exp01/
+  exp01_tensor_basics.py    <- 实验源码
+  output.txt                <- 完整运行输出
+  figures/tensor_basics.png <- 生成的图
+\end{lstlisting}
+
+进入该目录后运行：
+
+\begin{lstlisting}[style=shell]
+python exp01_tensor_basics.py
+\end{lstlisting}
+
+\begin{notebox}[关于 GPU]
+脚本开头会打印可用 GPU 数量。没有显卡时会看到一行红色提示
+\code{failed call to cuInit}，随后 \code{可用 GPU 数量: 0}。
+这是 CPU 版本的正常现象，不影响本教程的全部实验。若你的机器有 NVIDIA 显卡，
+需要另外安装对应版本的 CUDA 与 cuDNN，本教程不展开。
+\end{notebox}
+
+\section{动手实验}
+
+\step{Step 1：创建第一个张量}
+最直接的方式是把 Python 列表交给 \code{tf.constant}：
+
+\begin{lstlisting}[style=tfpy]
+import tensorflow as tf
+
+scalar = tf.constant(3.14)                  # 标量
+vector = tf.constant([1.0, 2.0, 3.0])       # 向量
+matrix = tf.constant([[1.0, 2.0], [3.0, 4.0]])
+
+print(matrix)
+print("shape =", matrix.shape, " ndim =", matrix.ndim, " dtype =", matrix.dtype)
+\end{lstlisting}
+
+\begin{outputbox}
+tf.Tensor(
+[[1. 2.]
+ [3. 4.]], shape=(2, 2), dtype=float32)
+shape = (2, 2)  ndim = 2  dtype = <dtype: 'float32'>
+\end{outputbox}
+
+输出的三行信息值得逐字读一遍：
+\begin{itemize}
+  \item \code{shape=(2, 2)}：2 行 2 列；
+  \item \code{ndim=2}：也就是“阶”为 2，矩阵是二阶张量；
+  \item \code{dtype=float32}：元素是 32 位浮点数，这是 TensorFlow 的默认浮点类型。
+\end{itemize}
+
+除了从列表构造，常用的还有一批“批量生产”的函数：
+
+\begin{lstlisting}[style=tfpy]
+zeros = tf.zeros((2, 3))          # 全 0
+ones  = tf.ones((3,))             # 全 1
+full  = tf.fill((2, 2), 7.0)      # 全部填 7
+seq   = tf.range(0, 10, delta=2)  # 0 2 4 6 8
+rand  = tf.random.uniform((2, 3), minval=0, maxval=1, seed=1)
+\end{lstlisting}
+
+\begin{outputbox}
+tf.ones((3,)): tf.Tensor([1. 1. 1.], shape=(3,), dtype=float32)
+tf.range(0,10,2): tf.Tensor([0 2 4 6 8], shape=(5,), dtype=int32)
+tf.random.uniform((2,3)):
+ tf.Tensor(
+[[0.15012848 0.63992536 0.81787777]
+ [0.34572172 0.99661934 0.64152765]], shape=(2, 3), dtype=float32)
+\end{outputbox}
+
+\begin{notebox}[形状里的小细节]
+\code{(3,)} 表示一维、长度为 3 的张量；写成 \code{(3)} 只是数字 3。
+逗号是 Python 单元素元组的语法，少了它形状就会出错。
+\end{notebox}
+
+\step{Step 2：张量的阶}
+阶（rank）就是张量的维数。实验脚本用四个例子把它串起来：
+
+\begin{lstlisting}[style=tfpy]
+rank0 = tf.constant(7)
+rank1 = tf.constant([7, 8, 9])
+rank2 = tf.constant([[7, 8], [9, 10]])
+rank3 = tf.zeros((2, 3, 4))
+for name, t in [("rank0", rank0), ("rank1", rank1),
+                ("rank2", rank2), ("rank3", rank3)]:
+    print(name, "shape=", t.shape, " ndim=", t.ndim, " size=", tf.size(t).numpy())
+\end{lstlisting}
+
+\begin{outputbox}
+rank0 标量     shape=()  ndim=0  元素个数=1
+rank1 向量     shape=(3,)  ndim=1  元素个数=3
+rank2 矩阵     shape=(2, 2)  ndim=2  元素个数=4
+rank3 三阶     shape=(2, 3, 4)  ndim=3  元素个数=24
+\end{outputbox}
+
+一张彩色图片的形状是 \code{(高, 宽, 通道)}，属于三阶张量；把 64 张图片叠成一个批次，
+就得到 \code{(64, 高, 宽, 通道)} 的四阶张量。后面所有模型的输入形状，都是这样一层层加出来的。
+
+\step{Step 3：索引与切片}
+张量支持与 NumPy 几乎一致的索引写法：
+
+\begin{lstlisting}[style=tfpy]
+x = tf.constant([[1, 2, 3],
+                 [4, 5, 6],
+                 [7, 8, 9]])
+print(x[0])          # 第 0 行
+print(x[:, 1])       # 第 1 列
+print(x[0:2, 1:])    # 前两行的第 1、2 列
+print(x[..., -1])    # 每一行的最后一列
+\end{lstlisting}
+
+\begin{outputbox}
+x[0]        -> tf.Tensor([1 2 3], shape=(3,), dtype=int32)
+x[:, 1]     -> tf.Tensor([2 5 8], shape=(3,), dtype=int32)
+x[0:2, 1:]  ->
+ tf.Tensor(
+[[2 3]
+ [5 6]], shape=(2, 2), dtype=int32)
+x[..., -1]  -> tf.Tensor([3 6 9], shape=(3,), dtype=int32)
+\end{outputbox}
+
+\code{...} 是省略号，表示“前面所有维度都要”。写作 \code{x[..., -1]} 时，
+无论 \code{x} 是几阶张量，都能取到最后一维的最后一个元素——处理带批次维的数据时特别常用。
+
+\step{Step 4：dtype 必须匹配}
+TensorFlow 不会偷偷帮你转换类型。整数张量加浮点数会直接报错：
+
+\begin{lstlisting}[style=tfpy]
+a_int = tf.constant([1, 2, 3])
+a_float = tf.cast(a_int, tf.float32)   # 显式转换
+print(a_int + 0.5)                     # 这一行会报错
+\end{lstlisting}
+
+\begin{outputbox}
+整型张量: tf.Tensor([1 2 3], shape=(3,), dtype=int32)
+tf.cast 之后: tf.Tensor([1. 2. 3.], shape=(3,), dtype=float32)
+整型 + 浮点 触发异常: InvalidArgumentError -> cannot compute AddV2 as input #1 ...
+\end{outputbox}
+
+这条规则初看麻烦，实际上是在保护你：类型不一致往往意味着数据读取环节出了问题。
+遇到这类报错，先检查数据来源的 dtype，再用 \code{tf.cast} 显式统一。
+
+\step{Step 5：tf.Variable 与 tf.constant}
+\code{tf.constant} 创建的是不可变张量；模型参数必须能被反复修改，
+因此要用 \code{tf.Variable}：
+
+\begin{lstlisting}[style=tfpy]
+w = tf.Variable([[1.0, 2.0], [3.0, 4.0]], name="w")
+print("trainable =", w.trainable)
+w.assign(w * 2)        # 整体赋值
+w[0, 0].assign(100.0)  # 修改单个元素
+\end{lstlisting}
+
+\begin{outputbox}
+初始值:
+ <tf.Variable 'w:0' shape=(2, 2) dtype=float32, numpy=
+array([[1., 2.],
+       [3., 4.]], dtype=float32)>
+trainable = True
+assign(w*2) 之后:
+ <tf.Variable 'w:0' shape=(2, 2) dtype=float32, numpy=
+array([[2., 4.],
+       [6., 8.]], dtype=float32)>
+修改单个元素后:
+ <tf.Variable 'w:0' shape=(2, 2) dtype=float32, numpy=
+array([[100.,   4.],
+       [  6.,   8.]], dtype=float32)>
+\end{outputbox}
+
+注意 \code{w * 2} 本身不会改变 \code{w}，必须调用 \code{assign} 才会写回。
+实验 04 的训练循环里，参数更新写的就是 \code{w.assign_sub(lr * grad)}。
+
+\step{Step 6：与 NumPy 互通}
+TensorFlow 与 NumPy 的互操作非常顺滑：
+
+\begin{lstlisting}[style=tfpy]
+t = tf.constant([[1.0, 2.0], [3.0, 4.0]])
+n = t.numpy()          # 张量 -> NumPy
+n[0, 0] = 99.0
+print(t.numpy())       # 张量不受影响
+print(np.array(t).shape)  # NumPy -> 张量方向也支持
+\end{lstlisting}
+
+\begin{outputbox}
+t.numpy() 得到: <class 'numpy.ndarray'> float32
+修改 NumPy 数组后张量不变:
+ [[1. 2.]
+ [3. 4.]]
+np.array(t) 也可以: (2, 2)
+\end{outputbox}
+
+\code{.numpy()} 会发生一次拷贝，所以修改返回的数组不会影响原张量。
+想把 NumPy 数组变成张量，用 \code{tf.constant(arr)} 或 \code{tf.convert_to_tensor(arr)}。
+
+\section{结果分析}
+下面这张图把本实验的两个核心概念放在一起：左边是一个 \code{(2,3)} 张量的数值排布，
+右边是标量、向量、矩阵、三阶张量的维度增长关系。
+
+\fig{tensor_basics.png}{0.98}{张量的数值排布与阶的增长（实验 01 生成）}
+
+结合图可以记住一句话：\term{形状描述结构，类型描述元素，阶描述嵌套层数}。
+看到 \code{shape=(64, 28, 28, 1)} 就应该立刻反应过来：64 张 $28\times28$ 的单通道灰度图。
+
+\section{常见错误与排查}
+\begin{warnbox}[三个高频坑]
+\begin{enumerate}
+  \item \textbf{把 TensorFlow 张量当 NumPy 用。} 张量没有 \code{.reshape()} 这类原地方法，
+        要用 \code{tf.reshape(t, shape)}；打印具体数值用 \code{t.numpy()}。
+  \item \textbf{用 \code{float(tf.Variable)} 取数值。} 在 TF 2.1 中这会抛出
+        \code{TypeError}，正确写法是 \code{float(v.numpy())}。
+  \item \textbf{忘了 dtype。} 图像像素常以 \code{uint8} 读入，直接送进模型会出错或精度异常；
+        先 \code{tf.cast(x, tf.float32) / 255.0}。
+\end{enumerate}
+\end{warnbox}
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+现象 & 原因 & 处理 \\
+\midrule
+\code{InvalidArgumentError: cannot compute AddV2} & dtype 不一致 & \code{tf.cast} 统一类型 \\
+\code{TypeError: float() argument ...} & 对 Variable 直接取 float & \code{float(v.numpy())} \\
+\code{ValueError: Shapes ... are incompatible} & 形状不匹配 & 打印 \code{.shape} 逐层核对 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{练习}
+\begin{enumerate}
+  \item 创建一个 $3\times3$ 的单位矩阵，并验证它与任意 $3\times3$ 矩阵相乘结果不变。
+  \item 用 \code{tf.range} 生成 0 到 23 的整数，重排成 \code{(2, 3, 4)}，打印第 1 个“切片”的形状。
+  \item 创建一个 \code{tf.Variable}，用 \code{assign_add} 让它每次加 1，连续执行 5 次并打印结果。
+  \item 把本实验的矩阵转成 NumPy，用 \code{np.linalg.inv} 求逆，再转回张量验证乘积是否为单位矩阵。
+\end{enumerate}
+
+\section{小结}
+本实验建立了三个最基本的认识：
+\begin{itemize}
+  \item 张量 = 数据 + 形状 + 类型，三者缺一不可；
+  \item \code{tf.constant} 不可变，\code{tf.Variable} 可训练；
+  \item Eager 模式下代码逐行执行，所见即所得，这让我们可以在任何一行插入 \code{print} 观察中间结果。
+\end{itemize}
+
+下一个实验，我们将在这个基础上做运算：逐元素运算、广播、矩阵乘法，以及把一张真实图片当成张量来处理。
+
+\end{document}

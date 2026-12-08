@@ -1,0 +1,248 @@
+\documentclass[11pt,openany,UTF8]{ctexbook}
+\input{preamble}
+\graphicspath{{../experiments/exp06/figures/}}
+\begin{document}
+
+\makecover{06}{真实图像分类：\\Fashion-MNIST 全流程}{从数据管道到混淆矩阵，走完一次工业级流程}{前面两个实验的数据是手工造的，这次换成 12000 张真实服饰图片。我们会完整走一遍：读数据、建管道、搭模型、训练、评估、错误分析。}{tf.data、Flatten、Dropout、混淆矩阵、错误分析}{%
+\item 检查数据形状、像素范围与类别分布
+\item 用 \texttt{tf.data} 构造高效数据管道
+\item 训练一个 85\% 准确率的全连接分类器
+\item 用混淆矩阵定位模型的薄弱类别}
+
+\setcounter{chapter}{5}
+\chapter{真实图像分类：Fashion-MNIST 全流程}
+
+\section{认识数据集}
+Fashion-MNIST 包含 10 类服饰的 $28\times28$ 灰度图，训练集 60000 张、测试集 10000 张。为了在普通笔记本上快速跑完，本实验只取前 12000 张训练、前 2000 张测试，并把它们保存成 \code{data/fashion_subset.npz}，之后所有实验共用这份数据。
+
+\begin{center}
+\begin{tabular}{@{}clcl@{}}
+\toprule
+编号 & 类别 & 编号 & 类别 \\
+\midrule
+0 & T恤 & 5 & 凉鞋 \\
+1 & 裤子 & 6 & 衬衫 \\
+2 & 套头衫 & 7 & 运动鞋 \\
+3 & 连衣裙 & 8 & 包 \\
+4 & 外套 & 9 & 短靴 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{goalbox}
+\begin{itemize}
+  \item 会用 \code{tf.data} 完成 shuffle、batch、prefetch；
+  \item 理解 \code{Flatten} 把图像变成向量的过程；
+  \item 能读懂 \code{model.summary()} 中的参数数量；
+  \item 会用混淆矩阵与错误样本分析模型弱点。
+\end{itemize}
+\end{goalbox}
+
+\section{实验文件}
+\begin{lstlisting}[style=shell]
+experiments/exp06/
+  exp06_fashion_mlp.py
+  data/fashion_subset.npz     <- 12000 训练 + 2000 测试
+  data/fashion_mlp.h5         <- 训练好的模型（实验 11 会用到）
+  figures/dataset_overview.png
+  figures/training_curves.png
+  figures/confusion_matrix.png
+  figures/errors.png
+  output.txt
+\end{lstlisting}
+
+若 \code{npz} 文件不存在，脚本会自动从 Keras 内置接口下载并保存；已有文件时直接读取，离线也能运行。
+
+\section{动手实验}
+
+\step{Step 1：先看数据}
+在读入模型之前，先检查三件事：形状、像素范围、类别是否均衡。
+
+\begin{lstlisting}[style=tfpy]
+print("训练集:", x_train.shape, " 测试集:", x_test.shape)
+print("像素取值范围:", x_train.min(), "~", x_train.max())
+counts = np.bincount(y_train, minlength=10)
+x_train = x_train.astype("float32") / 255.0
+x_test  = x_test.astype("float32") / 255.0
+\end{lstlisting}
+
+\begin{outputbox}
+训练集: (12000, 28, 28)  测试集: (2000, 28, 28)
+像素取值范围: 0 ~ 255
+标签取值范围: 0 ~ 9
+训练集各类别数量:
+  0 T恤  : 1122
+  1 裤子  : 1220
+  2 套头衫 : 1201
+  3 连衣裙 : 1212
+  4 外套  : 1181
+  5 凉鞋  : 1204
+  6 衬衫  : 1244
+  7 运动鞋 : 1192
+  8 包   : 1195
+  9 短靴  : 1229
+\end{outputbox}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.95\textwidth]{dataset_overview.png}
+\caption{前 10 张训练图片与类别分布}
+\end{figure}
+
+归一化到 0--1 是图像任务的标准动作：让输入落在较小且一致的范围内，梯度更稳定。
+注意这里没有做标准化（减均值除方差），对 0--1 的灰度图通常已经够用。
+
+\step{Step 2：构造数据管道}
+\begin{lstlisting}[style=tfpy]
+BATCH = 64
+train_ds = (tf.data.Dataset.from_tensor_slices((x_train, y_train))
+            .shuffle(10000, seed=42)
+            .batch(BATCH)
+            .prefetch(tf.data.experimental.AUTOTUNE))
+test_ds = (tf.data.Dataset.from_tensor_slices((x_test, y_test))
+           .batch(BATCH)
+           .prefetch(tf.data.experimental.AUTOTUNE))
+\end{lstlisting}
+
+\begin{outputbox}
+一个批次: (64, 28, 28) (64,) <dtype: 'float32'>
+\end{outputbox}
+
+三个操作各司其职：
+\begin{itemize}
+  \item \code{shuffle(10000)}：每次 epoch 打乱顺序，避免模型记住样本顺序；
+  \item \code{batch(64)}：把 64 个样本叠成一个批次，形状为 \code{(64, 28, 28)}；
+  \item \code{prefetch(AUTOTUNE)}：训练当前批次时，后台准备下一批，减少等待。
+\end{itemize}
+
+\step{Step 3：搭模型}
+\begin{lstlisting}[style=tfpy]
+model = tf.keras.Sequential([
+    tf.keras.layers.Flatten(input_shape=(28, 28)),
+    tf.keras.layers.Dense(256, activation="relu"),
+    tf.keras.layers.Dropout(0.3),
+    tf.keras.layers.Dense(128, activation="relu"),
+    tf.keras.layers.Dense(10, activation="softmax"),
+])
+model.compile(optimizer=tf.keras.optimizers.Adam(0.001),
+              loss="sparse_categorical_crossentropy",
+              metrics=["accuracy"])
+\end{lstlisting}
+
+\begin{outputbox}
+Model: "fashion_mlp"
+_________________________________________________________________
+Layer (type)                 Output Shape              Param #
+=================================================================
+flatten (Flatten)            (None, 784)               0
+dense (Dense)                (None, 256)               200,960
+dropout (Dropout)            (None, 256)               0
+dense_1 (Dense)              (None, 128)               32,896
+dense_2 (Dense)              (None, 10)                1,290
+=================================================================
+Total params: 235,146
+Trainable params: 235,146
+Non-trainable params: 0
+\end{outputbox}
+
+参数数量可以手算验证：$784\times256+256=200960$，$256\times128+128=32896$，$128\times10+10=1290$。
+\code{Flatten} 把 \code{(28,28)} 拉直成 \code{(784,)}，这是全连接层唯一能接受的输入形式。
+标签是 0--9 的整数，所以损失用 \code{sparse_categorical_crossentropy}；如果标签是 one-hot，则用不带 sparse 的版本。
+
+\step{Step 4：训练}
+\begin{lstlisting}[style=tfpy]
+history = model.fit(train_ds, validation_data=test_ds, epochs=8, verbose=0)
+\end{lstlisting}
+
+\begin{outputbox}
+epoch 0: loss = 0.7695  acc = 0.7265  val_loss = 0.5294  val_acc = 0.8110
+epoch 1: loss = 0.5126  acc = 0.8131  val_loss = 0.4690  val_acc = 0.8250
+epoch 2: loss = 0.4573  acc = 0.8340  val_loss = 0.4146  val_acc = 0.8525
+epoch 4: loss = 0.4057  acc = 0.8518  val_loss = 0.3917  val_acc = 0.8630
+epoch 7: loss = 0.3444  acc = 0.8704  val_loss = 0.3907  val_acc = 0.8540
+\end{outputbox}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.95\textwidth]{training_curves.png}
+\caption{训练与测试的损失、准确率曲线}
+\end{figure}
+
+训练准确率还在上升，测试准确率却已停在 85\% 附近，两条曲线开始拉开——过拟合的早期信号。
+不过对全连接网络来说，85\% 已经接近它的能力上限：它把图像当作 784 个独立像素，完全丢掉了空间结构。
+这正是实验 08 要引入卷积的原因。
+
+\step{Step 5：评估与错误分析}
+\begin{lstlisting}[style=tfpy]
+test_loss, test_acc = model.evaluate(test_ds, verbose=0)
+prob = model.predict(x_test, batch_size=256, verbose=0)
+pred = prob.argmax(axis=1)
+for t, p in zip(y_test, pred):
+    cm[t, p] += 1
+\end{lstlisting}
+
+\begin{outputbox}
+测试集 loss = 0.3907
+测试集 accuracy = 0.854
+各类别准确率:
+  0 T恤  : 0.735
+  1 裤子  : 0.951
+  2 套头衫 : 0.659
+  3 连衣裙 : 0.863
+  4 外套  : 0.890
+  5 凉鞋  : 0.938
+  6 衬衫  : 0.670
+  7 运动鞋 : 0.950
+  8 包   : 0.948
+  9 短靴  : 0.963
+\end{outputbox}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.78\textwidth]{confusion_matrix.png}
+\caption{测试集混淆矩阵：对角线越深越好}
+\end{figure}
+
+混淆矩阵把错误具体化了：
+\begin{itemize}
+  \item 衬衫（第 6 行）只有 67.0\% 的召回率，其中 33 张被判成外套、15 张被判成 T恤、13 张被判成套头衫；
+  \item 套头衫有 59 张被判成外套，两者轮廓确实接近；
+  \item 裤子、短靴、运动鞋、包的准确率都在 94\% 以上，形状区分度高。
+\end{itemize}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.8\textwidth]{errors.png}
+\caption{模型判断错误的样本：真实类别与预测类别}
+\end{figure}
+
+看错误样本时注意标题里的置信度：有些错误样本的置信度高达 1.00。模型“非常自信地犯错”，
+说明它抓住的特征并不可靠。这类分析比只看一个准确率数字有用得多。
+
+\section{常见错误与排查}
+\begin{warnbox}
+\begin{enumerate}
+  \item \textbf{忘记除以 255。} 输入 0--255 会让训练极不稳定，损失甚至变成 \code{nan}。
+  \item \textbf{图片没 \code{Flatten} 就接 \code{Dense}。} 会报形状错误，或得到一个巨大的参数矩阵。
+  \item \textbf{softmax 与 from\_logits 混用。} 若输出层用 softmax，损失就直接用
+        \code{sparse_categorical_crossentropy}；若输出 logits，则要加 \code{from_logits=True}。
+  \item \textbf{把测试集放进 \code{shuffle}。} 评估时应保持顺序，方便与标签一一对应。
+\end{enumerate}
+\end{warnbox}
+
+\section{练习}
+\begin{enumerate}
+  \item 把训练轮数改成 20，观察训练/测试准确率差距如何扩大。
+  \item 去掉 \code{Dropout}，比较 8 个 epoch 后的准确率与曲线。
+  \item 把 \code{Dense(256)} 改成 \code{Dense(32)}，参数少了多少？准确率掉多少？
+  \item 统计每个类别被误判最多的“去向”，挑出最严重的一类，观察 10 张错误图片。
+  \item 用 \code{class_weight} 给样本少的类别加权（可手动构造不均衡子集），观察召回率变化。
+\end{enumerate}
+
+\section{小结}
+\begin{itemize}
+  \item 图像任务的标准流程：检查数据 → 归一化 → 建管道 → 搭模型 → 训练 → 评估 → 错误分析；
+  \item \code{tf.data} 的 shuffle/batch/prefetch 三件套能显著提升吞吐；
+  \item 全连接网络忽略空间结构，Fashion-MNIST 上约 85\% 就是瓶颈；
+  \item 混淆矩阵与错误样本能揭示“准确率”掩盖的问题。
+\end{itemize}
+
+下一个实验，我们先不换模型，而是故意把数据变少，观察过拟合，并比较 Dropout、L2、早停三种对策。
+
+\end{document}

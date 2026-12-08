@@ -1,0 +1,227 @@
+\documentclass[11pt,openany,UTF8]{ctexbook}
+\input{preamble}
+\graphicspath{{../experiments/exp08/figures/}}
+\begin{document}
+
+\makecover{08}{卷积神经网络：\\让模型看见局部特征}{卷积核、池化与特征图，理解 CNN 的每一步}{全连接网络把图片拉成 784 个像素，丢掉了“谁挨着谁”的信息。卷积网络用一个小窗口在图上滑动，把局部纹理、边缘、形状逐层组合成高级特征。本实验会打开卷积核与特征图，看看它到底学到了什么。}{卷积、池化、特征图、感受野、数据增强}{%
+\item 理解卷积核如何在图像上滑动
+\item 亲手算出每层输出形状与参数数量
+\item 可视化 16 个卷积核与两层特征图
+\item 用数据增强扩充训练样本}
+
+\setcounter{chapter}{7}
+\chapter{卷积神经网络：让模型看见局部特征}
+
+\section{为什么全连接不够}
+实验 06 的模型把 $28\times28$ 的图像拉平成 784 维向量。这样一来，第 0 个像素和第 783 个像素被同等对待，
+图像的空间结构完全丢失；而识别一件衣服，靠的恰恰是领口、袖口、鞋带这些局部形状。
+
+卷积层用一个小窗口（卷积核）在图上滑动，每个位置做一次加权求和。它有两个关键性质：
+\term{局部连接}（每个输出只看一小块区域）与\term{参数共享}（同一个卷积核扫过整张图）。
+因此参数数量大幅减少，且无论图案出现在左上角还是右下角，都能被同一个核检测到。
+
+\begin{equation}
+\text{输出尺寸}=\frac{\text{输入尺寸}+2\times\text{padding}-\text{卷积核大小}}{\text{stride}}+1
+\end{equation}
+
+\begin{goalbox}
+\begin{itemize}
+  \item 能根据输入尺寸、卷积核、padding、stride 算出输出形状；
+  \item 理解池化层的作用与代价；
+  \item 会用 \code{get_layer} 取出权重并可视化；
+  \item 会构造数据增强管道，理解它为什么能减轻过拟合。
+\end{itemize}
+\end{goalbox}
+
+\section{实验文件}
+\begin{lstlisting}[style=shell]
+experiments/exp08/
+  exp08_cnn.py
+  data/fashion_cnn.h5          <- 训练好的 CNN（实验 11 会加载）
+  figures/cnn_curves.png
+  figures/filters.png
+  figures/feature_maps.png
+  figures/augmentation.png
+  output.txt
+\end{lstlisting}
+
+\section{动手实验}
+
+\step{Step 1：增加通道维}
+卷积层要求输入带通道维，形状为 \code{(batch, H, W, C)}：
+
+\begin{lstlisting}[style=tfpy]
+x_train = (src["x_train"].astype("float32") / 255.0)[..., None]
+x_test  = (src["x_test"].astype("float32") / 255.0)[..., None]
+print(x_train.shape)
+\end{lstlisting}
+
+\begin{outputbox}
+x_train: (12000, 28, 28, 1)  x_test: (2000, 28, 28, 1)
+\end{outputbox}
+
+\code{[..., None]} 等价于 \code{np.newaxis}，在最后插入一个长度为 1 的通道维。灰度图通道数为 1，彩色图为 3。
+
+\step{Step 2：搭建 CNN}
+\begin{lstlisting}[style=tfpy]
+model = tf.keras.Sequential([
+    tf.keras.layers.Conv2D(16, (3, 3), padding="same", activation="relu",
+                           input_shape=(28, 28, 1), name="conv1"),
+    tf.keras.layers.MaxPooling2D((2, 2), name="pool1"),
+    tf.keras.layers.Conv2D(32, (3, 3), padding="same", activation="relu",
+                           name="conv2"),
+    tf.keras.layers.MaxPooling2D((2, 2), name="pool2"),
+    tf.keras.layers.Flatten(),
+    tf.keras.layers.Dense(64, activation="relu"),
+    tf.keras.layers.Dense(10, activation="softmax"),
+])
+\end{lstlisting}
+
+\begin{outputbox}
+Layer (type)                 Output Shape              Param #
+=================================================================
+conv1 (Conv2D)               (None, 28, 28, 16)        160
+pool1 (MaxPooling2D)         (None, 14, 14, 16)        0
+conv2 (Conv2D)               (None, 14, 14, 32)        4,640
+pool2 (MaxPooling2D)         (None, 7, 7, 32)          0
+flatten (Flatten)            (None, 1568)              0
+dense (Dense)                (None, 64)                100,416
+dense_1 (Dense)              (None, 10)                650
+=================================================================
+Total params: 105,866
+\end{outputbox}
+
+逐层核对：
+\begin{itemize}
+  \item \code{conv1}：$3\times3\times1\times16+16=160$ 个参数，\code{padding="same"} 保证输出仍是 $28\times28$；
+  \item \code{pool1}：$2\times2$ 最大池化，尺寸减半，参数为 0；
+  \item \code{conv2}：输入 16 通道，$3\times3\times16\times32+32=4640$；
+  \item 两次池化后得到 $7\times7\times32=1568$ 维，再接入全连接层。
+\end{itemize}
+
+对比实验 06：全连接层参数 235146，这里只有 105866，其中绝大部分还集中在最后那层 \code{Dense}。
+卷积部分只用了 4800 个参数，却提取了整张图的局部特征。
+
+\step{Step 3：训练}
+\begin{lstlisting}[style=tfpy]
+model.compile(optimizer=tf.keras.optimizers.Adam(0.001),
+              loss="sparse_categorical_crossentropy",
+              metrics=["accuracy"])
+history = model.fit(train_ds, validation_data=test_ds, epochs=6, verbose=0)
+\end{lstlisting}
+
+\begin{outputbox}
+epoch 0: loss = 0.7819  acc = 0.7258  val_loss = 0.4847  val_acc = 0.8275
+epoch 1: loss = 0.4652  acc = 0.8351  val_loss = 0.4559  val_acc = 0.8295
+epoch 2: loss = 0.3993  acc = 0.8608  val_loss = 0.4177  val_acc = 0.8500
+epoch 3: loss = 0.3711  acc = 0.8690  val_loss = 0.3583  val_acc = 0.8855
+epoch 4: loss = 0.3379  acc = 0.8797  val_loss = 0.3598  val_acc = 0.8755
+epoch 5: loss = 0.3263  acc = 0.8851  val_loss = 0.3446  val_acc = 0.8850
+
+测试集 loss = 0.3446  accuracy = 0.885
+对比实验 06 的全连接网络（85.4%）： 88.5%
+\end{outputbox}
+
+同样 6 个 epoch，CNN 比全连接网络高 3.1 个百分点，而且还没有使用数据增强。
+更值得注意的是收敛速度：第 1 个 epoch 结束时验证准确率就超过了全连接的最终水平。
+
+\section{打开黑盒：卷积核与特征图}
+
+\step{Step 4：第一层学了什么}
+第一层卷积核的形状是 \code{(3, 3, 1, 16)}，即 16 个 $3\times3$ 的单通道滤波器：
+
+\begin{lstlisting}[style=tfpy]
+w1 = model.get_layer("conv1").get_weights()[0]
+print(w1.shape)
+\end{lstlisting}
+
+\begin{outputbox}
+第一层卷积核形状: (3, 3, 1, 16)  （高, 宽, 输入通道, 输出通道）
+第二层卷积核形状: (3, 3, 16, 32)
+conv1 输出: (1, 28, 28, 16)  conv2 输出: (1, 14, 14, 32)
+\end{outputbox}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.7\textwidth]{filters.png}
+\caption{第一层的 16 个 $3\times3$ 卷积核：正权重为暖色，负权重为冷色}
+\end{figure}
+
+这些 3×3 的小矩阵就是模型自己学出来的“边缘检测器”“明暗对比检测器”。
+在更大的网络里，第二层、第三层会把它们组合成“条纹”“网格”“领口”等更复杂的模式。
+
+\step{Step 5：特征图}
+把一张测试图喂进去，同时取出两层卷积的输出：
+
+\begin{lstlisting}[style=tfpy]
+act_model = tf.keras.Model(inputs=model.input,
+    outputs=[model.get_layer("conv1").output,
+             model.get_layer("conv2").output])
+act1, act2 = act_model.predict(x_test[0:1])
+\end{lstlisting}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.98\textwidth]{feature_maps.png}
+\caption{同一张图片在 conv1（第二行）与 conv2（第三行）的 8 个通道响应}
+\end{figure}
+
+第一行是输入，第二行是 conv1 的 8 个通道：有的通道对鞋底边缘响应强烈，有的几乎全黑（这个通道对当前输入不敏感），
+有的突出了鞋帮的轮廓。第三行是 conv2，尺寸已从 $28\times28$ 降到 $14\times14$，响应更抽象、更稀疏。
+这就是“逐层抽象”的直观含义：浅层看边缘，深层看部件。
+
+\step{Step 6：数据增强}
+数据增强通过对训练图做随机变换，让模型见到更多“同一物体的不同样子”：
+
+\begin{lstlisting}[style=tfpy]
+aug = tf.keras.preprocessing.image.ImageDataGenerator(
+    rotation_range=15, width_shift_range=0.12, height_shift_range=0.12,
+    zoom_range=0.12, horizontal_flip=True, fill_mode="nearest")
+\end{lstlisting}
+
+\begin{outputbox}
+增强参数: 旋转 ±15°，平移 12%，缩放 12%，随机水平翻转
+\end{outputbox}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.96\textwidth]{augmentation.png}
+\caption{同一张图片的 6 个随机增强版本}
+\end{figure}
+
+增强后的图片仍然像一只鞋，但位置、角度、大小都变了。模型如果能在这些版本上都判对，
+就说明它学到的是“鞋”的整体特征，而不是某个固定像素位置。
+
+\begin{notebox}[本实验的小遗憾]
+上面 6 个 epoch 的训练并没有接入增强，只做了可视化演示。
+你可以把 \code{aug.flow(x_train, y_train, batch_size=64)} 作为 \code{model.fit} 的输入再训一次，
+通常会再提升 1--2 个百分点，训练曲线也更平滑。
+\end{notebox}
+
+\section{常见错误与排查}
+\begin{warnbox}
+\begin{enumerate}
+  \item \textbf{忘记通道维。} \code{(28,28)} 送进 \code{Conv2D} 会直接报错，应为 \code{(28,28,1)}。
+  \item \textbf{池化过度。} 连续多次 $2\times2$ 池化后特征图会小到无法卷积，$28\times28$ 最多承受 3 次。
+  \item \textbf{把 \code{padding} 写成 \code{valid}。} 输出会每次缩小 2，尺寸计算容易出错。
+  \item \textbf{在全连接层前忘了 \code{Flatten}。} 卷积输出是四阶张量，\code{Dense} 只接受二维。
+\end{enumerate}
+\end{warnbox}
+
+\section{练习}
+\begin{enumerate}
+  \item 把第一层卷积核数量从 16 改成 8 与 32，比较参数量、训练速度与准确率。
+  \item 去掉第二个池化层，观察特征图尺寸与最终准确率的变化。
+  \item 把增强接入训练，训练 10 个 epoch，与不增强的结果对比。
+  \item 用 \code{Conv2D(1,(3,3))} 做一个“单核”模型，可视化它对整张图的响应。
+  \item 统计模型在测试集上错分的样本，与实验 06 的错误样本对比，看看 CNN 修正了哪些。
+\end{enumerate}
+
+\section{小结}
+\begin{itemize}
+  \item 卷积利用局部连接与参数共享，大幅减少参数；
+  \item \code{padding="same"} 保持尺寸，池化负责降采样；
+  \item 浅层卷积核学边缘，深层特征图学部件；
+  \item 数据增强是廉价而有效的“造数据”手段。
+\end{itemize}
+
+下一个实验，我们不再从零训练，而是借用一个在 ImageNet 上训练好的大网络，只训练最后一层分类头。
+
+\end{document}

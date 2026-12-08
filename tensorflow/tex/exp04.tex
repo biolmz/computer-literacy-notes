@@ -1,0 +1,183 @@
+\documentclass[11pt,openany,UTF8]{ctexbook}
+\input{preamble}
+\graphicspath{{../experiments/exp04/figures/}}
+\begin{document}
+
+\makecover{04}{手写线性回归：第一个训练循环}{不借助 Keras，用 GradientTape 训练一条直线}{线性回归是深度学习的“果蝇实验”：模型简单、结果可验证，却完整包含了前向传播、损失、反向传播、参数更新四个环节。本实验从生成数据开始，一行一行写出训练循环。}{线性模型、均方误差、随机梯度下降、参数更新}{%
+\item 生成带噪声的线性数据并保存为 CSV
+\item 定义模型与均方误差损失
+\item 用 \texttt{GradientTape} 写完整训练循环
+\item 与最小二乘解析解对比，验证训练正确性}
+
+\setcounter{chapter}{3}
+\chapter{手写线性回归：第一个训练循环}
+
+\section{从“猜一条直线”开始}
+平面上有一堆点，我们想找一条直线尽可能穿过它们。设直线为
+\begin{equation}
+\hat{y} = wx + b,
+\end{equation}
+需要学习的只有两个参数：斜率 $w$ 与截距 $b$。怎么判断这条线好不好？用\term{均方误差}（MSE）：
+\begin{equation}
+L(w,b)=\frac{1}{N}\sum_{i=1}^{N}\left(\hat{y}_i-y_i\right)^2.
+\end{equation}
+训练就是不断调整 $w,b$，让 $L$ 变小。这个问题的解析解可以用最小二乘直接算出来，因此它非常适合用来检验我们的训练循环是否正确。
+
+\begin{goalbox}
+\begin{itemize}
+  \item 能把“模型、损失、梯度、更新”四步对应到代码；
+  \item 独立写出一个完整的训练循环；
+  \item 用测试集评估，并与最小二乘结果对比；
+  \item 观察学习率过大/过小分别会发生什么。
+\end{itemize}
+\end{goalbox}
+
+\section{实验文件}
+\begin{lstlisting}[style=shell]
+experiments/exp04/
+  exp04_linear_regression.py
+  data/linear_data.csv          <- 200 个带噪声的样本
+  figures/linear_regression.png
+  output.txt
+\end{lstlisting}
+
+数据文件两列：\code{x,y}，每行一个样本。你可以用 Excel 打开看一眼，也可以直接运行脚本重新生成（固定随机种子，结果一致）。
+
+\section{动手实验}
+
+\step{Step 1：生成数据}
+真实规律设为 $y=2.5x-1.3$，再叠加标准差 0.35 的高斯噪声，采样 200 个点：
+
+\begin{lstlisting}[style=tfpy]
+N = 200
+W_TRUE, B_TRUE = 2.5, -1.3
+x = np.random.uniform(-1.0, 1.0, size=(N, 1)).astype(np.float32)
+noise = np.random.normal(0.0, 0.35, size=(N, 1)).astype(np.float32)
+y = W_TRUE * x + B_TRUE + noise
+np.savetxt("data/linear_data.csv", np.hstack([x, y]),
+           delimiter=",", header="x,y", comments="", fmt="%.6f")
+\end{lstlisting}
+
+\begin{outputbox}
+数据形状: (200, 1) (200, 1)
+真实参数: w = 2.5  b = -1.3
+训练集: 160  测试集: 40
+\end{outputbox}
+
+\begin{notebox}[为什么要留测试集]
+训练集上的误差再小，也不能说明模型学到了规律——它可能只是把噪声也记住了。
+留出一部分数据不参与训练，才能检验模型的泛化能力。
+\end{notebox}
+
+\step{Step 2：定义模型与损失}
+参数用 \code{tf.Variable} 创建，初始值设为 0（真实值未知，从零开始最公平）：
+
+\begin{lstlisting}[style=tfpy]
+w = tf.Variable(0.0, name="w")
+b = tf.Variable(0.0, name="b")
+
+def model(x):
+    return w * x + b
+
+def mse_loss(y_pred, y_true):
+    return tf.reduce_mean(tf.square(y_pred - y_true))
+\end{lstlisting}
+
+\begin{outputbox}
+初始参数: w = 0.0  b = 0.0
+初始损失: 4.2044
+\end{outputbox}
+
+初始损失约 4.2，意味着平均每个点的预测偏差平方约为 4.2。训练的目标就是把这个数压到噪声水平（约 0.12）。
+
+\step{Step 3：训练循环}
+四个动作，循环执行：
+
+\begin{lstlisting}[style=tfpy]
+LR = 0.1
+EPOCHS = 200
+for epoch in range(EPOCHS):
+    with tf.GradientTape() as tape:
+        y_pred = model(x_train)          # 1. 前向计算
+        loss = mse_loss(y_pred, y_train) # 2. 计算损失
+    grads = tape.gradient(loss, [w, b])  # 3. 反向求梯度
+    w.assign_sub(LR * grads[0])          # 4. 更新参数
+    b.assign_sub(LR * grads[1])
+\end{lstlisting}
+
+\begin{outputbox}
+epoch   0  loss =   4.2044  w =  0.186  b = -0.278
+epoch  20  loss =   0.2330  w =  1.959  b = -1.298
+epoch  40  loss =   0.1290  w =  2.358  b = -1.283
+epoch  60  loss =   0.1233  w =  2.452  b = -1.277
+epoch 100  loss =   0.1229  w =  2.479  b = -1.275
+epoch 199  loss =   0.1229  w =  2.481  b = -1.274
+\end{outputbox}
+
+损失在第 40 个 epoch 左右就基本稳定，之后参数只是在小数点后第三位上微调。这是线性模型加凸损失的典型表现：
+只有一个谷底，梯度下降会稳定地滑进去。
+
+\step{Step 4：评估与对照}
+\begin{lstlisting}[style=tfpy]
+train_mse = float(mse_loss(model(x_train), y_train))
+test_mse  = float(mse_loss(model(x_test), y_test))
+A = np.hstack([x_train, np.ones_like(x_train)])
+w_ls, b_ls = np.linalg.lstsq(A, y_train, rcond=None)[0]
+\end{lstlisting}
+
+\begin{outputbox}
+训练集 MSE: 0.12293
+测试集 MSE: 0.08034
+学到的参数: w = 2.4806  b = -1.2745
+真实参数  : w = 2.5  b = -1.3
+最小二乘解: w = 2.4806  b = -1.2745
+\end{outputbox}
+
+训练得到的参数与最小二乘解析解在四位小数上完全一致。这说明训练循环没有写错：梯度方向、学习率、更新顺序都正确。测试集 MSE 甚至比训练集更低，只是因为这 40 个测试点的噪声恰好小一些，属于正常波动。
+
+\section{结果分析}
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.98\textwidth]{linear_regression.png}
+\caption{左：拟合直线与数据；中：损失下降曲线；右：测试集预测值与真实值}
+\end{figure}
+
+右图的点越贴近对角线，说明预测越准。点沿对角线分布但有小幅散布，这正是噪声不可消除的部分：
+即使模型完全正确，也只能预测到 $2.5x-1.3$，剩下的 0.35 标准差来自数据本身。
+
+\begin{notebox}[训练集、验证集、测试集]
+本实验只有训练/测试两份。当模型变复杂、需要调超参数时，通常再从训练集里切一份验证集，
+用来选择“训练到第几个 epoch 停”“学习率取多少”，测试集只在最后用一次。
+\end{notebox}
+
+\section{常见错误与排查}
+\begin{warnbox}
+\begin{enumerate}
+  \item \textbf{学习率太大。} 把 \code{LR} 改成 1.0，损失会震荡甚至变成 \code{nan}。
+  \item \textbf{忘记 \code{assign}。} 写成 \code{w = w - lr * grad} 只是让 Python 变量指向新张量，
+        原来的 \code{tf.Variable} 没有变，下一轮梯度仍然基于旧参数。
+  \item \textbf{损失不聚合。} 对 \code{(160,1)} 的输出直接求梯度虽然能跑，但含义不清；
+        用 \code{reduce_mean} 得到标量最稳妥。
+  \item \textbf{数据未转 float32。} 整数输入会让 \code{w * x} 的 dtype 推断出问题。
+\end{enumerate}
+\end{warnbox}
+
+\section{练习}
+\begin{enumerate}
+  \item 把全批量梯度下降改成小批量（batch size = 16），观察损失曲线的抖动。
+  \item 给数据加一个二次项 $x^2$，把模型改成 $\hat{y}=w_2x^2+w_1x+b$，比较拟合效果。
+  \item 固定 \code{LR=0.1}，把 epoch 改成 5、20、200，分别记录最终参数与真实值的差距。
+  \item 不用 \code{assign_sub}，改用 \code{tf.keras.optimizers.SGD} 的 \code{apply_gradients} 完成同样的更新。
+\end{enumerate}
+
+\section{小结}
+\begin{itemize}
+  \item 一个训练循环由四步组成：前向、损失、梯度、更新；
+  \item 线性回归的损失是凸的，梯度下降稳定收敛；
+  \item 与解析解对比，是验证训练代码是否正确的有效手段；
+  \item 测试集误差反映泛化能力，而不是“训练得多好”。
+\end{itemize}
+
+手工写循环有助于理解原理，但每次都这样写太啰嗦。下一个实验开始，我们换用 Keras：
+把模型、损失、优化器打包，用 \code{model.fit} 完成同样的四步。
+
+\end{document}

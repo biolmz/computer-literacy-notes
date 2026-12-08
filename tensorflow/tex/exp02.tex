@@ -1,0 +1,260 @@
+\documentclass[11pt,openany,UTF8]{ctexbook}
+\input{preamble}
+\graphicspath{{../experiments/exp02/figures/}}
+\begin{document}
+
+\makecover{02}{张量运算：让数据动起来}{逐元素运算、广播、矩阵乘法与形状变换}{模型内部发生的所有计算，都是若干种张量运算的组合。本实验把最常用的运算逐个跑一遍，并用一张真实图片演示“图像就是张量”。}{逐元素运算、广播机制、矩阵乘法、聚合与形状变换、图像张量}{%
+\item 分清逐元素乘 \texttt{*} 与矩阵乘 \texttt{@}
+\item 弄懂广播规则，不再害怕形状不同
+\item 用 axis 参数做行/列方向的聚合
+\item 把一张图片当张量来翻转、裁剪、归一化}
+
+\setcounter{chapter}{1}
+\chapter{张量运算：让数据动起来}
+
+\section{运算就是模型的词汇表}
+一个神经网络层，拆开看不过是“矩阵乘法 + 加法 + 激活函数”；一次损失计算，拆开看是“逐元素相减、平方、求平均”。如果把张量比作名词，那么运算就是动词。本实验把最常用的动词过一遍，每一个都亲手运行、观察形状变化。
+
+\begin{goalbox}
+\begin{itemize}
+  \item 掌握逐元素运算与矩阵乘法的区别；
+  \item 能预测广播之后的结果形状；
+  \item 会用 \code{axis} 与 \code{keepdims} 控制聚合方向；
+  \item 熟悉 reshape、transpose、concat、stack、split 五个形状工具；
+  \item 理解图像的 \code{(H, W, C)} 布局与归一化。
+\end{itemize}
+\end{goalbox}
+
+\section{实验文件}
+\begin{lstlisting}[style=shell]
+experiments/exp02/
+  exp02_tensor_ops.py
+  output.txt
+  figures/broadcasting.png
+  figures/image_ops.png
+\end{lstlisting}
+
+运行 \code{python exp02_tensor_ops.py}，终端会依次打印七组结果，同时生成两张图。
+
+\section{动手实验}
+
+\step{Step 1：逐元素运算}
+形状相同的两个张量做加减乘除，是“对应位置各自计算”，与矩阵乘法毫无关系。
+
+\begin{lstlisting}[style=tfpy]
+a = tf.constant([1.0, 2.0, 3.0])
+b = tf.constant([10.0, 20.0, 30.0])
+print(a + b)        # [11. 22. 33.]
+print(a * b)        # [10. 40. 90.]
+print(b / a)        # [10. 10. 10.]
+print(a ** 2)       # [1. 4. 9.]
+print(tf.sqrt(b))   # [3.1622777 4.472136  5.477226]
+\end{lstlisting}
+
+\begin{outputbox}
+a + b      = tf.Tensor([11. 22. 33.], shape=(3,), dtype=float32)
+a * b      = tf.Tensor([10. 40. 90.], shape=(3,), dtype=float32)
+b / a      = tf.Tensor([10. 10. 10.], shape=(3,), dtype=float32)
+a ** 2     = tf.Tensor([1. 4. 9.], shape=(3,), dtype=float32)
+tf.sqrt(b) = tf.Tensor([3.1622777 4.472136  5.477226 ], shape=(3,), dtype=float32)
+\end{outputbox}
+
+\begin{notebox}[最常见的混淆]
+\code{a * b} 是逐元素乘，\code{a @ b} 才是矩阵乘。两个向量直接用 \code{@} 会做点积，
+结果是一个标量；而 \code{*} 得到的是同样长度的向量。
+\end{notebox}
+
+\step{Step 2：广播}
+当两个张量形状不同，TensorFlow 会尝试“广播”：从最后一维开始向前对齐，长度为 1 的维度会被复制拉伸。
+
+\begin{lstlisting}[style=tfpy]
+A = tf.constant([[1.0], [2.0], [3.0]])        # (3, 1)
+B = tf.constant([[10.0, 20.0, 30.0, 40.0]])   # (1, 4)
+C = A + B                                     # (3, 4)
+\end{lstlisting}
+
+\begin{outputbox}
+A.shape = (3, 1)
+B.shape = (1, 4)
+(A + B).shape = (3, 4)
+结果:
+ [[11. 21. 31. 41.]
+ [12. 22. 32. 42.]
+ [13. 23. 33. 43.]]
+\end{outputbox}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.98\textwidth]{broadcasting.png}
+\caption{(3,1) 与 (1,4) 广播成 (3,4)}
+\end{figure}
+
+可以用一句话检验能否广播：\term{从右往左逐维比较，每一维要么相等，要么其中一个是 1}。
+例如 \code{(64, 28, 28, 3)} 与 \code{(3,)} 可以相加（最后一维都是 3）；
+而 \code{(64, 28, 28, 3)} 与 \code{(64, 28, 28, 1)} 也可以；但 \code{(2, 3)} 与 \code{(3, 2)} 不行。
+实际项目里，广播常被用来给每个通道加上不同的偏置，或者把标签做 one-hot 转换。
+
+\step{Step 3：矩阵乘法}
+矩阵乘法的规则是“左矩阵的列数 = 右矩阵的行数”：
+
+\begin{lstlisting}[style=tfpy]
+X = tf.constant([[1.0, 2.0, 3.0],
+                 [4.0, 5.0, 6.0]])       # (2, 3)
+W = tf.constant([[1.0, 0.0],
+                 [0.0, 1.0],
+                 [1.0, 1.0]])            # (3, 2)
+Y = tf.matmul(X, W)                      # (2, 2)
+print(Y.numpy())
+print((X @ W).numpy())                   # 与 tf.matmul 等价
+\end{lstlisting}
+
+\begin{outputbox}
+X.shape = (2, 3)  W.shape = (3, 2)  -> Y.shape = (2, 2)
+tf.matmul(X, W) =
+ [[ 4.  5.]
+ [10. 11.]]
+X @ W 与 tf.matmul 等价:
+ [[ 4.  5.]
+ [10. 11.]]
+逐元素乘 X * X 的形状: (2, 3)
+\end{outputbox}
+
+一次矩阵乘法可以写成 $Y = XW$，其中 $Y_{ij} = \sum_k X_{ik}W_{kj}$。
+神经网络里 \code{Dense(128)} 这一层，做的正是 $y = xW + b$：
+把 784 维输入变成 128 维表示。
+
+\step{Step 4：聚合与 axis}
+聚合会把某个维度“压掉”。关键是记住：\code{axis} 指的是\term{被压掉的那一维}。
+
+\begin{lstlisting}[style=tfpy]
+M = tf.constant([[1.0, 2.0, 3.0],
+                 [4.0, 5.0, 6.0]])
+print(tf.reduce_sum(M))                          # 全部相加
+print(tf.reduce_sum(M, axis=0))                  # 压掉行 -> 每列之和
+print(tf.reduce_sum(M, axis=1))                  # 压掉列 -> 每行之和
+print(tf.reduce_mean(M, axis=1, keepdims=True).shape)  # 保留维度 (2,1)
+print(tf.argmax(M, axis=1))                      # 每行最大值的下标
+print(tf.nn.softmax(M).numpy())                  # 每行变成概率
+\end{lstlisting}
+
+\begin{outputbox}
+tf.reduce_sum(M)            = 21.0
+tf.reduce_sum(M, axis=0)    = [5. 7. 9.]   按列求和
+tf.reduce_sum(M, axis=1)    = [ 6. 15.]   按行求和
+tf.reduce_mean(M, axis=1, keepdims=True).shape = (2, 1)
+tf.argmax(M, axis=1)        = [2 2]   每行最大值的下标
+tf.nn.softmax(M).numpy() =
+ [[0.09   0.2447 0.6652]
+ [0.09   0.2447 0.6652]]
+\end{outputbox}
+
+\code{keepdims=True} 会保留被压掉的那一维（长度变为 1），这样结果还能与原张量广播；
+\code{argmax} 常用来把模型输出的概率变成类别编号；\code{softmax} 把任意实数变成和为 1 的概率，
+是分类网络最后一层的标准配置。
+
+\step{Step 5：形状变换工具箱}
+\begin{lstlisting}[style=tfpy]
+t = tf.range(12)                          # (12,)
+tf.reshape(t, (3, 4))                     # (3, 4)
+tf.reshape(t, (-1, 6))                    # (2, 6)，-1 自动推断
+v = tf.constant([1.0, 2.0, 3.0])
+tf.expand_dims(v, 0)                      # (1, 3)
+tf.expand_dims(v, 1)                      # (3, 1)
+tf.squeeze(tf.expand_dims(v, 0))          # (3,)
+mat = tf.reshape(t, (3, 4))
+tf.transpose(mat)                         # (4, 3)
+tf.concat([tf.ones((2, 2)), tf.zeros((2, 2))], axis=0)  # (4, 2)
+tf.stack([tf.ones((2, 2)), tf.zeros((2, 2))], axis=0)   # (2, 2, 2)
+tf.split(mat, 2, axis=1)                  # 两个 (3, 2)
+\end{lstlisting}
+
+\begin{outputbox}
+reshape((3,4)).shape  = (3, 4)
+reshape((-1,6)).shape = (2, 6)  (-1 表示自动推断)
+expand_dims(v, 0).shape = (1, 3)
+expand_dims(v, 1).shape = (3, 1)
+squeeze 回去: (3,)
+transpose(mat).shape = (4, 3)
+concat([p1,p2], axis=0).shape = (4, 2)
+stack([p1,p2], axis=0).shape  = (2, 2, 2)
+split 按列分成两半: [(3, 2), (3, 2)]
+\end{outputbox}
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+操作 & 作用 & 典型场景 \\
+\midrule
+\code{reshape} & 改变形状，元素顺序不变 & 把图片展平成一维 \\
+\code{expand_dims} & 插入一维 & 给单张图加批次维 \\
+\code{squeeze} & 删掉长度为 1 的维 & 去掉多余的通道维 \\
+\code{transpose} & 交换维度顺序 & HWC 转 CHW \\
+\code{concat} & 沿已有维度拼接 & 合并特征 \\
+\code{stack} & 新建一维后堆叠 & 把多张图组成批次 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\step{Step 6：图像就是张量}
+实验脚本用 NumPy 合成了一张 $96\times96$ 的彩色风景图，然后交给 TensorFlow 处理：
+
+\begin{lstlisting}[style=tfpy]
+image = tf.constant(img)                       # (96, 96, 3), uint8
+flipped = tf.image.flip_left_right(image)
+bright  = tf.image.adjust_brightness(image, delta=0.25)
+gray    = tf.image.rgb_to_grayscale(image)     # (96, 96, 1)
+cropped = tf.image.central_crop(image, central_fraction=0.6)
+small   = tf.image.resize(image, (48, 48))
+normalized = tf.cast(image, tf.float32) / 255.0
+\end{lstlisting}
+
+\begin{outputbox}
+image.shape = (96, 96, 3)  dtype = <dtype: 'uint8'>
+像素值范围: 45 ~ 255
+flip 后形状: (96, 96, 3)
+灰度图形状: (96, 96, 1)  (通道数从 3 变成 1)
+resize 后形状: (48, 48, 3)
+归一化后范围: 0.1764705926179886 ~ 1.0
+\end{outputbox}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.97\textwidth]{image_ops.png}
+\caption{同一张图片的六种张量变换}
+\end{figure}
+
+三个细节值得记住：
+\begin{itemize}
+  \item 图像张量的布局是 \code{(高, 宽, 通道)}，通道顺序为 RGB；
+  \item \code{uint8} 的范围是 0--255，模型通常要求 \code{float32} 且归一化到 0--1；
+  \item 单张图片没有“批次维”，送进模型前要 \code{expand_dims(x, 0)} 变成 \code{(1, 96, 96, 3)}。
+\end{itemize}
+
+\section{常见错误与排查}
+\begin{warnbox}
+\begin{enumerate}
+  \item \textbf{把 \code{*} 当矩阵乘。} 形状对不上时不会报错，反而可能悄悄算出一堆无意义的数。
+  \item \textbf{axis 记反。} 对 \code{(batch, features)} 求 \code{axis=1} 得到每个样本的聚合值；
+        写成 \code{axis=0} 就变成“每个特征在批次上的平均”。
+  \item \textbf{uint8 溢出。} 两个 0--255 的像素相加会回绕，先转 \code{float32} 再运算。
+  \item \textbf{reshape 顺序。} \code{reshape} 按行优先重排，不会自动帮你转置；图像布局转换要用 \code{transpose}。
+\end{enumerate}
+\end{warnbox}
+
+\section{练习}
+\begin{enumerate}
+  \item 不用循环，用广播计算一个 $5\times3$ 矩阵每一行的均值，并保持形状为 \code{(5,1)}。
+  \item 构造两个形状分别为 \code{(2,3)} 与 \code{(3,)} 的张量，验证广播；再构造 \code{(2,3)} 与 \code{(2,)}，观察报错信息。
+  \item 把 \code{(28,28)} 的图片分别用 \code{reshape} 和 \code{transpose} 变成 \code{(784,)} 与 \code{(28,28)}，比较结果是否相同。
+  \item 用 \code{tf.split} 把一个 \code{(6,4)} 张量按行均分成三份，打印每份形状。
+\end{enumerate}
+
+\section{小结}
+\begin{itemize}
+  \item \code{*} 逐元素，\code{@} 矩阵乘；
+  \item 广播从右往左对齐，长度为 1 的维度会被拉伸；
+  \item \code{axis} 是“被压掉”的维度，\code{keepdims} 决定是否保留；
+  \item 图像是 \code{(H, W, C)} 的三阶张量，进模型前要加批次维并归一化。
+\end{itemize}
+
+下一个实验，我们让 TensorFlow 自动算导数——这是所有训练循环的核心。
+
+\end{document}

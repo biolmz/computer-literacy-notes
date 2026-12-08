@@ -1,0 +1,68 @@
+2026-12-07 12:31:57.041716: E tensorflow/stream_executor/cuda/cuda_driver.cc:351] failed call to cuInit: UNKNOWN ERROR (303)
+WARNING:tensorflow:From D:\Users\Kael\anaconda3\envs\TF2.1\lib\site-packages\tensorflow_core\python\ops\resource_variable_ops.py:1786: calling BaseResourceVariable.__init__ (from tensorflow.python.ops.resource_variable_ops) with constraint is deprecated and will be removed in a future version.
+Instructions for updating:
+If using Keras pass *_constraint arguments to layers.
+
+==========================================================
+1. 载入模型
+==========================================================
+Model: "fashion_cnn"
+_________________________________________________________________
+Layer (type)                 Output Shape              Param #   
+=================================================================
+conv1 (Conv2D)               (None, 28, 28, 16)        160       
+_________________________________________________________________
+pool1 (MaxPooling2D)         (None, 14, 14, 16)        0         
+_________________________________________________________________
+conv2 (Conv2D)               (None, 14, 14, 32)        4640      
+_________________________________________________________________
+pool2 (MaxPooling2D)         (None, 7, 7, 32)          0         
+_________________________________________________________________
+flatten (Flatten)            (None, 1568)              0         
+_________________________________________________________________
+dense (Dense)                (None, 64)                100416    
+_________________________________________________________________
+dense_1 (Dense)              (None, 10)                650       
+=================================================================
+Total params: 105,866
+Trainable params: 105,866
+Non-trainable params: 0
+_________________________________________________________________
+样例输入: (16, 28, 28, 1)
+
+==========================================================
+2. 两种保存格式
+==========================================================
+HDF5 单文件      : 1282.8 KB
+SavedModel 目录  : 1375.6 KB
+SavedModel 目录内容: ['assets', 'saved_model.pb', 'variables']
+
+==========================================================
+3. 加载并验证
+==========================================================
+H5 与原始模型最大差异      : 0.0
+SavedModel 与原始模型最大差异: 0.0
+serving_default 输入: ((), {'conv1_input': TensorSpec(shape=(None, 28, 28, 1), dtype=tf.float32, name='conv1_input')})
+serving_default 输出键: ['dense_1']
+签名推理与 Keras 预测最大差异: 0.0
+
+==========================================================
+4. 导出 TFLite
+==========================================================
+float32 TFLite 大小: 416.2 KB
+动态范围量化 TFLite 大小: 108.8 KB (压缩到 26.1%)
+float TFLite 与 Keras 最大差异: 2.8870999813079834e-08
+量化 TFLite 与 Keras 最大差异 : 9.561609476804733e-05
+量化模型预测类别: 9  原始模型: 9
+
+==========================================================
+5. 速度测试
+==========================================================
+TFLite float32 单张推理: 0.187 ms
+TFLite 量化    单张推理: 0.243 ms
+Eager 执行 3000 次小算子: 194.1 ms
+tf.function 图执行     : 29.3 ms  (加速 6.6 倍)
+
+已保存图像: C:\Users\Kael\Desktop\tensorflow\experiments\exp11\figures\deploy_benchmark.png
+
+实验 11 运行完毕。

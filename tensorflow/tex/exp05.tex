@@ -1,0 +1,182 @@
+\documentclass[11pt,openany,UTF8]{ctexbook}
+\input{preamble}
+\graphicspath{{../experiments/exp05/figures/}}
+\begin{document}
+
+\makecover{05}{用 Keras 做二分类：\\两条月亮}{从回归到分类，第一次搭神经网络}{分类问题输出的不再是数值，而是“属于某一类的概率”。本实验用两条交错的月亮数据，搭一个两层全连接网络，并亲眼看到决策边界如何被学出来。}{Sigmoid、交叉熵、决策边界、精确率与召回率}{%
+\item 手工生成两条月亮数据并标准化
+\item 用 Keras 搭建 16-16-1 的全连接网络
+\item 理解 sigmoid 与二元交叉熵的配合
+\item 画出模型学到的决策边界}
+
+\setcounter{chapter}{4}
+\chapter{用 Keras 做二分类：两条月亮}
+
+\section{回归与分类的分水岭}
+上一个实验预测的是一个连续数值；这一次要判断“这个点属于哪一类”。两类数据像两条交错的月牙，任何一条直线都无法分开——这正是神经网络擅长的地方。
+
+模型最后输出一个 0 到 1 之间的数，表示“属于类别 1 的概率”。训练目标是最小化\term{二元交叉熵}：
+\begin{equation}
+L=-\frac{1}{N}\sum_{i=1}^{N}\Big[y_i\log \hat{y}_i+(1-y_i)\log(1-\hat{y}_i)\Big].
+\end{equation}
+当真实标签为 1 时，预测越接近 1 损失越小；标签为 0 时则相反。这个损失配合 sigmoid 输出层，梯度形式非常干净：$\partial L/\partial z=\hat{y}-y$，其中 $z$ 是输出层之前的 logit。
+
+\begin{goalbox}
+\begin{itemize}
+  \item 会用 \code{Sequential} 堆叠全连接层；
+  \item 理解为什么分类要用 sigmoid + 交叉熵，而不是直接回归；
+  \item 能读懂训练曲线中的训练/验证两条线；
+  \item 会用精确率、召回率、混淆矩阵评价分类器。
+\end{itemize}
+\end{goalbox}
+
+\section{实验文件}
+\begin{lstlisting}[style=shell]
+experiments/exp05/
+  exp05_two_moons.py
+  data/two_moons.csv        <- x1,x2,label
+  figures/two_moons.png
+  output.txt
+\end{lstlisting}
+
+数据由脚本现场生成（固定种子），同时写入 CSV。600 个点按 8:2 划分训练集与测试集。
+
+\section{动手实验}
+
+\step{Step 1：造两条月亮}
+用两段半圆拼出交错的两类，再叠加高斯噪声：
+
+\begin{lstlisting}[style=tfpy]
+theta = np.random.uniform(0, np.pi, 300)
+outer = np.stack([np.cos(theta), np.sin(theta)], axis=1)
+inner = np.stack([1 - np.cos(theta), 0.5 - np.sin(theta)], axis=1)
+X = np.vstack([outer, inner]) + np.random.normal(0, 0.18, (600, 2))
+y = np.hstack([np.zeros(300), np.ones(300)])
+\end{lstlisting}
+
+\begin{outputbox}
+训练集: (480, 2)  测试集: (120, 2)
+第 0 类样本数: 242  第 1 类样本数: 238
+\end{outputbox}
+
+接着做标准化。注意均值与标准差只能用训练集计算，否则测试集的信息会“泄漏”进训练过程：
+
+\begin{lstlisting}[style=tfpy]
+mu, sigma = x_train.mean(axis=0), x_train.std(axis=0)
+x_train = (x_train - mu) / sigma
+x_test  = (x_test - mu) / sigma
+\end{lstlisting}
+
+\step{Step 2：搭网络}
+两个隐藏层各 16 个神经元，激活函数用 ReLU；输出层 1 个神经元，用 sigmoid 压到 0--1：
+
+\begin{lstlisting}[style=tfpy]
+model = tf.keras.Sequential([
+    tf.keras.layers.Dense(16, activation="relu", input_shape=(2,)),
+    tf.keras.layers.Dense(16, activation="relu"),
+    tf.keras.layers.Dense(1, activation="sigmoid"),
+])
+model.compile(optimizer=tf.keras.optimizers.Adam(0.01),
+              loss="binary_crossentropy", metrics=["accuracy"])
+model.fit(x_train, y_train, validation_data=(x_test, y_test),
+          epochs=200, batch_size=32, verbose=0)
+\end{lstlisting}
+
+\begin{outputbox}
+Model: "two_moons_mlp"
+_________________________________________________________________
+Layer (type)                 Output Shape              Param #
+=================================================================
+dense (Dense)                (None, 16)                48
+dense_1 (Dense)              (None, 16)                272
+dense_2 (Dense)              (None, 1)                 17
+=================================================================
+Total params: 337
+Trainable params: 337
+Non-trainable params: 0
+\end{outputbox}
+
+只有 337 个参数，却足以把两条交错的月牙分开。层数、宽度、激活函数这三件事，构成了网络表达能力的来源。
+
+\step{Step 3：训练过程}
+\begin{outputbox}
+epoch   0  loss = 0.4985  acc = 0.7646  val_loss = 0.4028  val_acc = 0.8250
+epoch   9  loss = 0.1112  acc = 0.9667  val_loss = 0.0841  val_acc = 0.9750
+epoch  49  loss = 0.0440  acc = 0.9896  val_loss = 0.0351  val_acc = 0.9750
+epoch  99  loss = 0.0351  acc = 0.9917  val_loss = 0.0396  val_acc = 0.9833
+epoch 149  loss = 0.0256  acc = 0.9958  val_loss = 0.0255  val_acc = 0.9917
+epoch 199  loss = 0.0242  acc = 0.9896  val_loss = 0.0836  val_acc = 0.9667
+\end{outputbox}
+
+前 10 个 epoch 就达到了 97.5\% 的验证准确率，之后提升非常有限。最后几个 epoch 的验证损失略有回升，
+这是小数据集上常见的波动；如果持续上升，就该考虑早停或正则化（实验 07 会专门处理）。
+
+\step{Step 4：评估}
+除了准确率，还要看模型“错在哪”：
+
+\begin{lstlisting}[style=tfpy]
+prob = model.predict(x_test).ravel()
+pred = (prob > 0.5).astype(int)
+tp = ((pred == 1) & (y_test.ravel() == 1)).sum()
+fp = ((pred == 1) & (y_test.ravel() == 0)).sum()
+precision = tp / (tp + fp)
+recall    = tp / (tp + fn)
+\end{lstlisting}
+
+\begin{outputbox}
+测试集 loss = 0.0836  accuracy = 0.9667
+TP=54  TN=62  FP=0  FN=4
+精确率 precision = 1.0
+召回率 recall    = 0.931
+混淆矩阵:
+ [[62  0]
+ [ 4 54]]
+\end{outputbox}
+
+模型把 62 个负类和 54 个正类都判对了大部分，4 个正类被漏掉（FN），没有负类被误判成正类（FP）。
+精确率 100\% 意味着“模型说是正类的，全都是正类”；召回率 93.1\% 意味着“真正的正类里，找回了 93.1\%”。
+
+\begin{notebox}[准确率会骗人]
+如果 95\% 的样本是负类，一个“永远预测负类”的模型也有 95\% 准确率。
+这时候必须看精确率、召回率或 F1，才能发现模型其实什么都没学到。
+\end{notebox}
+
+\section{结果分析}
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.98\textwidth]{two_moons.png}
+\caption{左：训练数据；中：损失曲线；右：概率场与决策边界}
+\end{figure}
+
+右图的颜色表示模型给出的概率：蓝色区域判为类别 0，红色区域判为类别 1，中间的黑色曲线就是
+$p=0.5$ 的等值线，也就是\term{决策边界}。它不是一条直线，而是在两个隐藏层的配合下弯折出来的。
+把隐藏层去掉，模型只会画一条直线，准确率会明显下降——这是本实验最值得亲手验证的一件事。
+
+\section{常见错误与排查}
+\begin{warnbox}
+\begin{enumerate}
+  \item \textbf{不标准化。} 两个特征量纲差很多时，训练会变慢甚至不收敛。
+  \item \textbf{用 MSE 配 sigmoid。} 分类要用 \code{binary_crossentropy}，否则梯度会在饱和区消失。
+  \item \textbf{拿概率当类别。} 输出是浮点数，比较时要用阈值（默认 0.5）转成 0/1。
+  \item \textbf{在测试集上算标准化参数。} 会造成数据泄漏，指标虚高。
+\end{enumerate}
+\end{warnbox}
+
+\section{练习}
+\begin{enumerate}
+  \item 去掉两个隐藏层，只保留 \code{Dense(1, sigmoid)}，重新训练并画出决策边界，解释准确率变化。
+  \item 把隐藏层宽度改成 2、4、32，记录测试准确率，观察“容量”与过拟合的关系。
+  \item 把阈值从 0.5 改成 0.3 与 0.7，分别计算精确率与召回率，说明阈值如何影响二者。
+  \item 把噪声从 0.18 提高到 0.35，观察决策边界与准确率的变化。
+\end{enumerate}
+
+\section{小结}
+\begin{itemize}
+  \item 分类模型输出概率，sigmoid 负责把实数压到 0--1；
+  \item 交叉熵是分类任务的标准损失；
+  \item 决策边界由网络结构决定，隐藏层带来非线性；
+  \item 评价分类器不能只看准确率，还要看混淆矩阵。
+\end{itemize}
+
+下一个实验，我们把这套流程搬到真实图片上：Fashion-MNIST 的 10 类服饰分类。
+
+\end{document}

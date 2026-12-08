@@ -1,0 +1,225 @@
+\documentclass[11pt,openany,UTF8]{ctexbook}
+\input{preamble}
+\graphicspath{{../experiments/exp03/figures/}}
+\begin{document}
+
+\makecover{03}{自动微分：\\让 TensorFlow 替你求导}{GradientTape 的用法与一次真正的梯度下降}{训练神经网络，本质上是在反复求导、反复更新参数。本实验先在小函数上把求导机制跑通，再亲手用梯度下降把一个函数推到最小值。}{自动微分、偏导数、二阶导数、梯度下降}{%
+\item 用 \texttt{tf.GradientTape} 求一元与多元函数的导数
+\item 理解为什么梯度有时是 \texttt{None}
+\item 用两层嵌套求二阶导数
+\item 写一个不含 Keras 的梯度下降循环}
+
+\setcounter{chapter}{2}
+\chapter{自动微分：让 TensorFlow 替你求导}
+
+\section{训练的秘密：导数}
+假设损失函数是 $L(\theta)$，参数 $\theta$ 当前在某个位置。我们想知道：往哪个方向挪一点，能让 $L$ 变小？答案就是导数（梯度）的相反方向。更新公式只有一行：
+
+\begin{equation}
+\theta \leftarrow \theta - \eta \cdot \frac{\partial L}{\partial \theta}
+\end{equation}
+
+其中 $\eta$ 是学习率。深度学习之所以能训练上百万个参数，靠的不是人手工推导，而是框架的\term{自动微分}（automatic differentiation）。TensorFlow 用 \code{tf.GradientTape} 记录前向计算过程，再反向求出每个参数的梯度。
+
+\begin{goalbox}
+\begin{itemize}
+  \item 掌握 \code{tf.GradientTape} 的标准写法；
+  \item 能对一元函数、多元函数、向量函数求梯度；
+  \item 解释“梯度为 None”的原因与 \code{tape.watch} 的作用；
+  \item 独立写出一个梯度下降循环，并观察损失收敛。
+\end{itemize}
+\end{goalbox}
+
+\section{实验文件}
+\begin{lstlisting}[style=shell]
+experiments/exp03/
+  exp03_autodiff.py
+  output.txt
+  figures/gradient_descent.png
+\end{lstlisting}
+
+运行 \code{python exp03_autodiff.py}，脚本会依次演示六个小实验并画出图 \code{gradient_descent.png}。
+
+\section{动手实验}
+
+\step{Step 1：一元函数求导}
+先看 $f(x)=x^2-3x+2$，它的导数是 $f'(x)=2x-3$，在 $x=2$ 处等于 1。
+
+\begin{lstlisting}[style=tfpy]
+x = tf.Variable(2.0)
+with tf.GradientTape() as tape:
+    y = x ** 2 - 3 * x + 2
+dy_dx = tape.gradient(y, x)
+print("f(2) =", float(y))
+print("f'(2) =", float(dy_dx))
+\end{lstlisting}
+
+\begin{outputbox}
+f(2) = 0.0
+自动微分得到 f'(2) = 1.0
+解析解 2*2-3 = 1
+\end{outputbox}
+
+这三行代码就是全部：\code{with} 块内是前向计算，块外调用 \code{tape.gradient(输出, 输入)} 取梯度。注意 \code{y} 必须是标量（或能自然聚合成标量），因为“梯度”描述的是一个数对另一个数的敏感程度。
+
+\step{Step 2：多元函数求偏导}
+$f(x,y)=x^2y+y^3$，在 $(2,3)$ 处：
+\[
+\frac{\partial f}{\partial x}=2xy=12,\qquad
+\frac{\partial f}{\partial y}=x^2+3y^2=31
+\]
+
+\begin{lstlisting}[style=tfpy]
+x = tf.Variable(2.0)
+y = tf.Variable(3.0)
+with tf.GradientTape(persistent=True) as tape:
+    f = x ** 2 * y + y ** 3
+df_dx, df_dy = tape.gradient(f, [x, y])
+print(float(df_dx), float(df_dy))
+del tape
+\end{lstlisting}
+
+\begin{outputbox}
+f(2,3) = 39.0
+df/dx = 12.0  解析解 2xy = 12
+df/dy = 31.0  解析解 x^2+3y^2 = 31
+\end{outputbox}
+
+一次 \code{tape.gradient} 可以同时传入多个目标，返回一个列表，顺序与你传入的顺序一致。
+\code{persistent=True} 表示这张“带子”可以多次求导；不用时记得 \code{del} 掉，否则会占用内存。
+
+\step{Step 3：对向量求梯度}
+当参数是一个向量时，梯度也是同样形状的向量：
+
+\begin{lstlisting}[style=tfpy]
+v = tf.Variable([1.0, 2.0, 3.0])
+with tf.GradientTape() as tape:
+    s = tf.reduce_sum(v ** 2)
+grad = tape.gradient(s, v)
+\end{lstlisting}
+
+\begin{outputbox}
+v = [1. 2. 3.]
+sum(v^2) = 14.0
+梯度 = [2. 4. 6.]  (应为 2v)
+直接对向量输出求梯度得到: tf.Tensor([3. 3. 3.], shape=(3,), dtype=float32)
+\end{outputbox}
+
+最后一行揭示了一个容易误解的细节：直接对向量输出求梯度时，TensorFlow 实际上把输出分量全部加了起来再求导，
+所以 $\partial(\sum 3v_i)/\partial v = [3,3,3]$。写训练代码时，通常先用 \code{tf.reduce_mean} 或
+\code{tf.reduce_sum} 把损失变成标量，再调用 \code{tape.gradient}。
+
+\step{Step 4：二阶导数}
+嵌套两层 \code{GradientTape}，外层对内层的梯度再求一次导：
+
+\begin{lstlisting}[style=tfpy]
+x = tf.Variable(2.0)
+with tf.GradientTape() as outer:
+    with tf.GradientTape() as inner:
+        y = x ** 3
+    first = inner.gradient(y, x)
+second = outer.gradient(first, x)
+\end{lstlisting}
+
+\begin{outputbox}
+f'(2) = 12.0  (3x^2 = 12)
+f''(2) = 12.0  (6x = 12)
+\end{outputbox}
+
+二阶导数在物理、优化理论里都有用（例如判断极值点性质、计算曲率），而在日常训练里，我们绝大多数时候只需要一阶梯度。
+
+\step{Step 5：为什么梯度是 None}
+\code{tf.GradientTape} 默认只监听 \code{tf.Variable}。普通常量不会被记录：
+
+\begin{lstlisting}[style=tfpy]
+c = tf.constant(3.0)
+with tf.GradientTape() as tape:
+    y = c ** 2
+print(tape.gradient(y, c))      # None
+
+with tf.GradientTape() as tape:
+    tape.watch(c)               # 手动加入监听
+    y = c ** 2
+print(tape.gradient(y, c))      # 6.0
+\end{lstlisting}
+
+\begin{outputbox}
+对常量求梯度: None
+tape.watch 之后: tf.Tensor(6.0, shape=(), dtype=float32)
+\end{outputbox}
+
+如果某个参数没有梯度，先问三个问题：它是 \code{tf.Variable} 吗？它参与前向计算了吗？
+\code{tape.watch} 加对了吗？这三个检查能解决九成的 \code{None}。
+
+\step{Step 6：亲手做一次梯度下降}
+目标函数 $f(x)=(x-5)^2+2$，最小值在 $x=5$ 处取得，最小值为 2。学习率取 0.1：
+
+\begin{lstlisting}[style=tfpy]
+x = tf.Variable(-4.0)
+lr = 0.1
+for step in range(31):
+    with tf.GradientTape() as tape:
+        loss = (x - 5.0) ** 2 + 2.0
+    g = tape.gradient(loss, x)
+    x.assign_sub(lr * g)        # x = x - lr * grad
+\end{lstlisting}
+
+\begin{outputbox}
+step  0: x =  -2.200, loss =  83.0000, grad = -18.000
+step  5: x =   2.641, loss =  10.6973, grad =  -5.898
+step 10: x =   4.227, loss =   2.9339, grad =  -1.933
+step 15: x =   4.747, loss =   2.1003, grad =  -0.633
+step 20: x =   4.917, loss =   2.0108, grad =  -0.208
+step 25: x =   4.973, loss =   2.0012, grad =  -0.068
+step 30: x =   4.991, loss =   2.0001, grad =  -0.022
+最终 x = 4.9911 （理论最优 5.0）
+\end{outputbox}
+
+从 $-4$ 出发，每步都沿着切线方向往谷底走，30 步后几乎到达 $x=5$。把这里的 \code{x} 换成一堆参数，
+把 \code{loss} 换成“预测与标签的差距”，就是完整的神经网络训练。
+
+\section{结果分析}
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.98\textwidth]{gradient_descent.png}
+\caption{左：导数就是切线斜率；中：梯度下降轨迹；右：损失随迭代下降（对数坐标）}
+\end{figure}
+
+左图说明了导数的几何意义：在 $x=2$ 处切线斜率为 1，函数正在上升，所以要减小 $x$。
+中图的点是 31 次迭代的位置，颜色由浅到深，看得出先迈大步、后迈小步——梯度越接近 0，步伐自然越小。
+右图用对数坐标展示损失从 83 降到 2.0001，前 10 步下降最快。
+
+\begin{notebox}[学习率的影响]
+把 \code{lr} 改成 1.0，迭代会在最优点两侧来回跳甚至发散；改成 0.001，则 30 步远未收敛。
+学习率不是越大越好，也不是越小越好，这一点在第 4 个实验里还会反复出现。
+\end{notebox}
+
+\section{常见错误与排查}
+\begin{warnbox}
+\begin{enumerate}
+  \item \textbf{在 \code{with} 块外计算损失。} 只有块内的运算会被记录，梯度会是 \code{None}。
+  \item \textbf{复用 \code{GradientTape}。} 默认情况下调用一次 \code{gradient} 后带子就失效，
+        需要多次求导时要加 \code{persistent=True}。
+  \item \textbf{对非标量输出求梯度。} 虽然 TF 会隐式求和，但语义容易混乱，训练时统一先聚合。
+  \item \textbf{忘了用 \code{assign} 更新。} \code{x - lr * g} 只产生新张量，不会修改 \code{x}。
+\end{enumerate}
+\end{warnbox}
+
+\section{练习}
+\begin{enumerate}
+  \item 求 $f(x)=\sin(x)e^{-x}$ 在 $x=1$ 处的导数，并与解析解 $\cos(1)e^{-1}-\sin(1)e^{-1}$ 对比。
+  \item 用梯度下降求 $f(x,y)=x^2+2y^2$ 的最小值，从 $(3,3)$ 出发，打印每 10 步的坐标。
+  \item 把本实验的学习率分别设为 0.001、0.1、1.0，画出三条损失曲线并解释差异。
+  \item 用嵌套 \code{GradientTape} 求 $f(x)=x^4$ 在 $x=2$ 处的二阶导数（理论值 48）。
+\end{enumerate}
+
+\section{小结}
+\begin{itemize}
+  \item \code{GradientTape} 记录前向计算，\code{tape.gradient} 反向求导；
+  \item 只监听 \code{tf.Variable}，常量需要 \code{watch}；
+  \item 参数更新必须用 \code{assign} 系列方法写回；
+  \item 梯度下降 = 反复求梯度 + 沿负梯度方向小步移动。
+\end{itemize}
+
+下一个实验，我们把“预测值 - 标签”变成真正的损失函数，训练一条直线去拟合数据。
+
+\end{document}

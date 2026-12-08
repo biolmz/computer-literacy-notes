@@ -1,0 +1,80 @@
+2026-12-07 12:21:09.991263: E tensorflow/stream_executor/cuda/cuda_driver.cc:351] failed call to cuInit: UNKNOWN ERROR (303)
+WARNING:tensorflow:sample_weight modes were coerced from
+  ...
+    to  
+  ['...']
+WARNING:tensorflow:sample_weight modes were coerced from
+  ...
+    to  
+  ['...']
+WARNING:tensorflow:sample_weight modes were coerced from
+  ...
+    to  
+  ['...']
+WARNING:tensorflow:sample_weight modes were coerced from
+  ...
+    to  
+  ['...']
+WARNING:tensorflow:sample_weight modes were coerced from
+  ...
+    to  
+  ['...']
+WARNING:tensorflow:sample_weight modes were coerced from
+  ...
+    to  
+  ['...']
+
+==========================================================
+1. 准备数据
+==========================================================
+训练图片总数: 2000  测试图片总数: 500
+Found 2000 images belonging to 5 classes.
+Found 500 images belonging to 5 classes.
+类别顺序: {'airplane': 0, 'automobile': 1, 'bird': 2, 'cat': 3, 'dog': 4}
+训练批次数: 63  验证批次数: 16
+
+==========================================================
+2. 冻结预训练网络，只训练分类头
+==========================================================
+MobileNetV2 层数: 155
+可训练参数（基座）: 0
+Model: "transfer_model"
+_________________________________________________________________
+Layer (type)                 Output Shape              Param #   
+=================================================================
+mobilenetv2_1.00_96 (Model)  (None, 3, 3, 1280)        2257984   
+_________________________________________________________________
+global_average_pooling2d (Gl (None, 1280)              0         
+_________________________________________________________________
+dropout (Dropout)            (None, 1280)              0         
+_________________________________________________________________
+dense (Dense)                (None, 5)                 6405      
+=================================================================
+Total params: 2,264,389
+Trainable params: 6,405
+Non-trainable params: 2,257,984
+_________________________________________________________________
+epoch 0: loss = 1.1688  acc = 0.5540  val_acc = 0.6900
+epoch 1: loss = 0.6647  acc = 0.7585  val_acc = 0.7240
+epoch 2: loss = 0.5396  acc = 0.8010  val_acc = 0.7660
+epoch 3: loss = 0.5076  acc = 0.8125  val_acc = 0.7900
+epoch 4: loss = 0.4700  acc = 0.8195  val_acc = 0.7600
+epoch 5: loss = 0.4225  acc = 0.8430  val_acc = 0.7840
+epoch 6: loss = 0.3925  acc = 0.8515  val_acc = 0.7600
+epoch 7: loss = 0.3844  acc = 0.8620  val_acc = 0.7600
+冻结训练后测试准确率: 0.76
+
+==========================================================
+3. 微调最后 30 层
+==========================================================
+解冻层数: 30
+finetune epoch 0: loss = 0.3580  acc = 0.8665  val_acc = 0.7580
+finetune epoch 1: loss = 0.3098  acc = 0.8925  val_acc = 0.7700
+finetune epoch 2: loss = 0.2864  acc = 0.8940  val_acc = 0.7680
+finetune epoch 3: loss = 0.2647  acc = 0.9100  val_acc = 0.7700
+微调后测试准确率: 0.77
+提升: 1.00 个百分点
+模型已保存: C:\Users\Kael\Desktop\tensorflow\experiments\exp09\data\transfer_model.h5
+已保存图像: transfer_curves.png / transfer_predictions.png
+
+实验 09 运行完毕。

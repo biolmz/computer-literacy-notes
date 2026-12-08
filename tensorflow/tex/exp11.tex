@@ -1,0 +1,207 @@
+\documentclass[11pt,openany,UTF8]{ctexbook}
+\input{preamble}
+\graphicspath{{../experiments/exp11/figures/}}
+\begin{document}
+
+\makecover{11}{保存、导出与部署}{让训练好的模型真正跑起来}{训练只是前半程。模型要交付给服务器、手机或嵌入式设备，就必须先保存、导出、转换，并在体积与速度之间做取舍。本实验用实验 08 的 CNN 走完这条工程链路。}{HDF5、SavedModel、TFLite、量化、tf.function}{%
+\item 用两种格式保存并重新加载模型
+\item 以 \texttt{serving\_default} 签名调用 SavedModel
+\item 导出 float32 与量化版 TFLite 并比较体积
+\item 测量 Eager 与图执行、TFLite 的推理速度}
+
+\setcounter{chapter}{10}
+\chapter{保存、导出与部署}
+
+\section{训练结束之后}
+在 Notebook 里训练完一个模型，关掉进程，一切就没了。实际项目里，模型需要被保存、版本管理、部署到服务器或移动端。
+TensorFlow 提供了三种常用形态：
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+格式 & 内容 & 适用场景 \\
+\midrule
+HDF5（\code{.h5}） & 结构 + 权重 + 优化器状态 & 实验阶段快速存取 \\
+SavedModel（目录） & 计算图 + 权重 + 签名 & TF Serving、跨语言部署 \\
+TFLite（\code{.tflite}） & 扁平化计算图 & 手机、嵌入式、浏览器 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{goalbox}
+\begin{itemize}
+  \item 能解释 H5 与 SavedModel 的区别；
+  \item 会读取 SavedModel 的输入输出签名；
+  \item 会用 TFLiteConverter 做 float32 与动态范围量化导出；
+  \item 理解“体积、速度、精度”三者的权衡。
+\end{itemize}
+\end{goalbox}
+
+\section{实验文件}
+\begin{lstlisting}[style=shell]
+experiments/exp11/
+  exp11_save_deploy.py
+  data/model.h5
+  data/saved_model/            <- 目录：saved_model.pb + variables/
+  data/model_float.tflite
+  data/model_quant.tflite
+  figures/deploy_benchmark.png
+  output.txt
+\end{lstlisting}
+
+脚本依赖 \code{exp08/data/fashion_cnn.h5}，请先完成实验 08。
+
+\section{动手实验}
+
+\step{Step 1：加载并保存}
+\begin{lstlisting}[style=tfpy]
+model = tf.keras.models.load_model("../exp08/data/fashion_cnn.h5")
+model.save("data/model.h5")
+model.save("data/saved_model", save_format="tf")
+\end{lstlisting}
+
+\begin{outputbox}
+HDF5 单文件      : 1282.8 KB
+SavedModel 目录  : 1375.6 KB
+SavedModel 目录内容: ['assets', 'saved_model.pb', 'variables']
+\end{outputbox}
+
+H5 把所有东西塞进一个文件，方便拷贝；SavedModel 是一个目录，\code{saved_model.pb} 存计算图结构，
+\code{variables/} 存权重。后者与语言无关，Java、C++、Go 都能加载，是生产环境的标准格式。
+
+\step{Step 2：验证加载结果一致}
+保存不是“写出去就完事”，还要确认读回来的模型输出完全相同：
+
+\begin{lstlisting}[style=tfpy]
+p_orig = model.predict(sample)
+p_h5 = tf.keras.models.load_model("data/model.h5").predict(sample)
+p_sm = tf.keras.models.load_model("data/saved_model").predict(sample)
+print(np.abs(p_orig - p_h5).max(), np.abs(p_orig - p_sm).max())
+\end{lstlisting}
+
+\begin{outputbox}
+H5 与原始模型最大差异      : 0.0
+SavedModel 与原始模型最大差异: 0.0
+\end{outputbox}
+
+\step{Step 3：用签名调用 SavedModel}
+SavedModel 对外暴露的是\term{签名}（signature），而不是 Python 对象：
+
+\begin{lstlisting}[style=tfpy]
+loaded = tf.saved_model.load("data/saved_model")
+infer = loaded.signatures["serving_default"]
+print(infer.structured_input_signature)
+out = infer(tf.constant(sample))
+\end{lstlisting}
+
+\begin{outputbox}
+serving_default 输入: ((), {'conv1_input': TensorSpec(shape=(None, 28, 28, 1),
+                        dtype=tf.float32, name='conv1_input')})
+serving_default 输出键: ['dense_1']
+签名推理与 Keras 预测最大差异: 0.0
+\end{outputbox}
+
+签名里写清楚了：输入叫 \code{conv1_input}，形状 \code{(None, 28, 28, 1)}，批次维未知；
+输出是一个字典，键为 \code{dense_1}。部署时客户端只要按这个契约传张量即可，不需要 Python 环境。
+
+\step{Step 4：导出 TFLite}
+\begin{lstlisting}[style=tfpy]
+converter = tf.lite.TFLiteConverter.from_saved_model("data/saved_model")
+tflite_float = converter.convert()
+
+converter = tf.lite.TFLiteConverter.from_saved_model("data/saved_model")
+converter.optimizations = [tf.lite.Optimize.DEFAULT]   # 动态范围量化
+tflite_quant = converter.convert()
+\end{lstlisting}
+
+\begin{outputbox}
+float32 TFLite 大小: 416.2 KB
+动态范围量化 TFLite 大小: 108.8 KB (压缩到 26.1%)
+float TFLite 与 Keras 最大差异: 2.8870999813079834e-08
+量化 TFLite 与 Keras 最大差异 : 9.561609476804733e-05
+量化模型预测类别: 9  原始模型: 9
+\end{outputbox}
+
+量化把 float32 权重压成 8 位整数，体积降到原来的四分之一，预测概率的偏差只有 $10^{-4}$ 量级，
+类别判断完全一致。这就是移动端普遍使用量化模型的原因。
+
+\begin{notebox}[动态范围量化做了什么]
+它只在权重上做定点化，推理时再动态还原成浮点参与计算。因此不需要校准数据集，转换简单，
+但速度收益取决于设备是否支持整数指令集。
+\end{notebox}
+
+\step{Step 5：测速}
+\begin{lstlisting}[style=tfpy]
+interpreter = tf.lite.Interpreter(model_path="data/model_quant.tflite")
+interpreter.allocate_tensors()
+# 反复 set_tensor -> invoke，统计单次耗时
+\end{lstlisting}
+
+\begin{outputbox}
+TFLite float32 单张推理: 0.187 ms
+TFLite 量化    单张推理: 0.243 ms
+Eager 执行 3000 次小算子: 194.1 ms
+tf.function 图执行     : 29.3 ms  (加速 6.6 倍)
+\end{outputbox}
+
+两个结果值得讨论：
+\begin{itemize}
+  \item 量化模型体积只有 26\%，但在这台电脑上单张推理反而更慢。因为桌面 CPU 对浮点运算有强力的 SIMD 优化，
+        而量化带来的反量化开销在小模型上不可忽略。量化的主要收益是\term{体积与内存带宽}，在手机上通常更明显。
+  \item \code{tf.function} 把 3000 次小算子编译成一张图，避免了 Python 层的逐次调度，快了 6.6 倍。
+        这正是部署时使用图执行的原因。
+\end{itemize}
+
+\section{结果分析}
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.98\textwidth]{deploy_benchmark.png}
+\caption{模型体积、Eager 与图执行、TFLite 推理速度对比}
+\end{figure}
+
+部署选型没有标准答案，取决于约束条件：
+\begin{itemize}
+  \item 服务器端追求吞吐与灵活性：SavedModel + TF Serving；
+  \item 手机端追求体积与功耗：TFLite 量化模型；
+  \item 实验阶段追求方便：H5 单文件即可。
+\end{itemize}
+
+\section{常见错误与排查}
+\begin{warnbox}
+\begin{enumerate}
+  \item \textbf{TF 2.1 加载 H5 报 \code{'str' object has no attribute 'decode'}。}
+        这是 \code{h5py>=3.0} 与 TF 2.1 不兼容导致的，执行
+        \code{pip install h5py==2.10.0} 即可解决。本教程的环境已固定该版本。
+  \item \textbf{自定义层/损失无法加载。} 需要把类或函数通过 \code{custom_objects} 传进去。
+  \item \textbf{TFLite 转换报不支持某算子。} 换用 TFLite 支持的层，或使用 Select TF Ops。
+  \item \textbf{签名输入名写错。} 以 \code{structured_input_signature} 打印出的名字为准，不要猜。
+\end{enumerate}
+\end{warnbox}
+
+\section{练习}
+\begin{enumerate}
+  \item 用 \code{tf.lite.Optimize.DEFAULT} 加代表性数据集做全整数量化，比较体积与精度。
+  \item 把 TFLite 模型对 2000 张测试图做推理，统计与 Keras 预测不一致的样本数。
+  \item 给 SavedModel 增加一个带固定批次维的签名，比较与动态批次签名的差异。
+  \item 用 \code{tf.function} 包装实验 06 的整个训练步骤，测量每个 epoch 的加速比。
+  \item 把量化模型部署到一个简单的 HTTP 服务（Flask 即可），用 curl 上传图片并返回类别。
+\end{enumerate}
+
+\section{小结}
+\begin{itemize}
+  \item H5 适合实验，SavedModel 适合生产，TFLite 适合端侧；
+  \item 保存后必须重新加载并验证输出一致；
+  \item 签名为跨语言调用提供稳定契约；
+  \item 量化以极小精度损失换取约 4 倍体积压缩；
+  \item \code{tf.function} 用图执行消除 Python 调度开销。
+\end{itemize}
+
+\section*{写在最后}
+\addcontentsline{toc}{section}{写在最后}
+到这里，11 个实验串成了一条完整的路径：张量 → 运算 → 自动微分 → 线性回归 → 分类 → 真实图像 → 正则化 → 卷积 → 迁移学习 → 序列 → 部署。
+每一个实验都可以独立重跑，源码与数据都在 \code{experiments/} 下。
+
+接下来可以往三个方向走：一是把实验 09 的微调做得更细，尝试不同的解冻层数与学习率；
+二是进入目标检测、语义分割等视觉任务；三是学习 \code{tf.data} 的高性能写法与分布式训练。
+无论走哪条路，遇到问题时回到这 11 个实验里找最小可运行例子，往往比读十页文档更快。
+
+\end{document}

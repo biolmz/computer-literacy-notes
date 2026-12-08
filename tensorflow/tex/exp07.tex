@@ -1,0 +1,179 @@
+\documentclass[11pt,openany,UTF8]{ctexbook}
+\input{preamble}
+\graphicspath{{../experiments/exp07/figures/}}
+\begin{document}
+
+\makecover{07}{过拟合与正则化}{当模型开始“背答案”，我们该怎么办}{把训练数据缩减到 1200 张，故意让模型过拟合，然后分别用 Dropout、L2 正则和早停三种方法压制它。本实验的重点不是刷高准确率，而是学会识别和诊断过拟合。}{过拟合、Dropout、权重衰减、早停}{%
+\item 用训练/验证准确率差距诊断过拟合
+\item 理解 Dropout 在训练与推理时的差异
+\item 用 L2 正则约束权重大小
+\item 用 EarlyStopping 在合适的时候停下}
+
+\setcounter{chapter}{6}
+\chapter{过拟合与正则化}
+
+\section{什么叫过拟合}
+一个模型在训练集上准确率 99.8\%，在没见过的数据上只有 82\%，这就是\term{过拟合}：它记住了训练样本的细节和噪声，却没有学到可迁移的规律。
+
+判断过拟合最直接的信号，是训练与验证两条曲线分叉。为了让这种现象明显出现，本实验把训练集缩小到每类 100 张，总共 1200 张，同时把网络加宽到两层 512 个神经元。
+
+\begin{goalbox}
+\begin{itemize}
+  \item 能从曲线上判断“开始过拟合”的位置；
+  \item 解释 Dropout 为什么能抑制过拟合；
+  \item 会在 Keras 中配置 L2 正则与 EarlyStopping；
+  \item 理解“缩小差距”和“提高上限”是两件不同的事。
+\end{itemize}
+\end{goalbox}
+
+\section{实验文件}
+\begin{lstlisting}[style=shell]
+experiments/exp07/
+  exp07_regularization.py
+  figures/regularization.png
+  output.txt
+\end{lstlisting}
+
+数据复用 \code{exp06/data/fashion_subset.npz}，验证集仍为 2000 张测试图。
+脚本依次训练四个模型：无正则化、Dropout 0.4、L2 正则、无正则化 + 早停。
+
+\section{原理速览}
+\paragraph{Dropout} 训练时以概率 $p$ 随机把神经元的输出置零，迫使网络不依赖某几个特定神经元。
+推理时关闭 Dropout，并把输出按 $1-p$ 缩放（Keras 已自动处理）。
+
+\paragraph{L2 正则} 在损失里加上权重的平方和：
+\begin{equation}
+L_{\text{total}}=L_{\text{data}}+\lambda\sum_i w_i^2 .
+\end{equation}
+它把权重往 0 拉，让模型更“平滑”，对输入的小扰动不敏感。$\lambda$ 越大，约束越强。
+
+\paragraph{早停} 持续监控验证损失，若连续若干轮没有改善就停止训练，并回滚到最佳参数。
+它不改变模型，只改变“训练多久”。
+
+\section{动手实验}
+
+\step{Step 1：构造一个容易过拟合的配置}
+\begin{lstlisting}[style=tfpy]
+# 每个类别只取 100 张
+idx = []
+for c in range(10):
+    idx.extend(np.where(Y == c)[0][:100])
+x_train, y_train = X[idx].astype("float32") / 255.0, Y[idx]
+\end{lstlisting}
+
+\begin{outputbox}
+训练集: (1200, 28, 28)  验证集: (2000, 28, 28)
+\end{outputbox}
+
+模型统一为 512-512-10，唯一的差别是正则化方式：
+
+\begin{lstlisting}[style=tfpy]
+def build_model(dropout=0.0, l2=0.0):
+    reg = tf.keras.regularizers.l2(l2) if l2 > 0 else None
+    layers = [tf.keras.layers.Flatten(input_shape=(28, 28)),
+              tf.keras.layers.Dense(512, activation="relu",
+                                    kernel_regularizer=reg)]
+    if dropout > 0:
+        layers.append(tf.keras.layers.Dropout(dropout))
+    layers += [tf.keras.layers.Dense(512, activation="relu",
+                                     kernel_regularizer=reg)]
+    if dropout > 0:
+        layers.append(tf.keras.layers.Dropout(dropout))
+    layers.append(tf.keras.layers.Dense(10, activation="softmax"))
+    return tf.keras.Sequential(layers)
+\end{lstlisting}
+
+\step{Step 2：训练三种正则化模型}
+\begin{lstlisting}[style=tfpy]
+for name, kw in {"无正则化": dict(dropout=0.0, l2=0.0),
+                 "Dropout 0.4": dict(dropout=0.4, l2=0.0),
+                 "L2 正则 1e-3": dict(dropout=0.0, l2=1e-3)}.items():
+    m = build_model(**kw)
+    m.fit(x_train, y_train, validation_data=(x_val, y_val),
+          epochs=50, batch_size=64, verbose=0)
+\end{lstlisting}
+
+\begin{outputbox}
+--- 训练: 无正则化 ---
+    最终: 训练 acc = 0.9980  验证 acc = 0.8150  验证 loss = 0.9729
+--- 训练: Dropout 0.4 ---
+    最终: 训练 acc = 0.9610  验证 acc = 0.8040  验证 loss = 0.7429
+--- 训练: L2 正则 1e-3 ---
+    最终: 训练 acc = 0.9880  验证 acc = 0.8155  验证 loss = 0.9614
+\end{outputbox}
+
+三个模型训练集准确率都逼近 1，验证集却停在 80\%--82\%。无正则化模型的训练/验证差距最大，
+加了 Dropout 后训练准确率被“压”到 96\%，差距明显缩小。
+
+\step{Step 3：早停}
+\begin{lstlisting}[style=tfpy]
+early = tf.keras.callbacks.EarlyStopping(
+    monitor="val_loss", patience=5, restore_best_weights=True)
+m_es = build_model()
+m_es.fit(x_train, y_train, validation_data=(x_val, y_val),
+         epochs=50, batch_size=64, callbacks=[early], verbose=0)
+\end{lstlisting}
+
+\begin{outputbox}
+--- 训练: 无正则化 + 早停 ---
+    在第 4 个 epoch 取得最佳 val_loss = 0.5293，训练在第 9 个 epoch 停止
+\end{outputbox}
+
+验证损失在第 4 轮达到最低，之后连续 5 轮没有改善，训练在第 9 轮停止，并回滚到第 4 轮的权重。
+\code{restore_best_weights=True} 是关键：否则你得到的是“停下来那一刻”的模型，而不是最好的模型。
+
+\step{Step 4：汇总对比}
+\begin{outputbox}
+配置                训练acc    验证acc      差距   最佳val_acc
+无正则化             0.9980   0.8200  0.1780      0.8200
+Dropout 0.4      0.9570   0.8195  0.1375      0.8195
+L2 正则 1e-3       0.9880   0.8155  0.1725      0.8155
+早停               0.8970   0.8065  0.0905      0.8065
+\end{outputbox}
+
+\begin{notebox}[这份结果说明了什么]
+正则化把“训练/验证差距”从 0.178 降到 0.09--0.14，说明过拟合确实被抑制了；
+但验证准确率并没有提高，因为 1200 张训练图提供的信息量本身有限，82\% 是这批特征的上限。
+想在 Fashion-MNIST 上真正突破，需要更好的特征提取方式——那就是卷积网络（实验 08）。
+\end{notebox}
+
+\section{结果分析}
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.98\textwidth]{regularization.png}
+\caption{左：无正则化模型的过拟合曲线；中：四种配置的验证准确率；右：训练/验证差距}
+\end{figure}
+
+左图是最典型的过拟合形状：训练准确率一路升到 99.8\%，验证准确率在 82\% 附近震荡，两条线的裂口越来越大。
+中图里四种方法的验证准确率几乎重叠，但右图的差距柱状图清楚地显示：Dropout 与早停把裂口压小了一半。
+这也提醒我们，评估一个正则化手段是否有效，不能只盯着准确率，还要看泛化差距与稳定性。
+
+\section{常见错误与排查}
+\begin{warnbox}
+\begin{enumerate}
+  \item \textbf{在验证集上训练。} 早停的 \code{monitor} 必须指向验证指标，且验证集不能参与梯度更新。
+  \item \textbf{Dropout 加在输出层之后。} 分类输出需要完整概率，Dropout 应放在隐藏层之间。
+  \item \textbf{L2 系数过大。} $\lambda=0.1$ 会让模型欠拟合，训练准确率都上不去。
+  \item \textbf{早停 patience 太小。} 验证损失本来就会波动，耐心值至少设 3--5。
+\end{enumerate}
+\end{warnbox}
+
+\section{练习}
+\begin{enumerate}
+  \item 把 Dropout 从 0.4 调到 0.1、0.2、0.6，记录验证准确率与差距，找出最优点。
+  \item 把 L2 系数改成 1e-2 与 1e-4，观察训练准确率的变化。
+  \item 同时使用 Dropout 与早停，比较与单独使用的差异。
+  \item 把训练集恢复到每类 1000 张（共 10000 张），重新跑四组配置，观察差距是否还存在。
+\end{enumerate}
+
+\section{小结}
+\begin{itemize}
+  \item 过拟合的信号：训练指标远好于验证指标，且差距持续扩大；
+  \item Dropout 通过随机失活打破神经元间的共适应；
+  \item L2 通过惩罚大权重让模型更平滑；
+  \item 早停用验证损失决定何时停止，并回滚到最佳权重；
+  \item 正则化能缩小泛化差距，但不能凭空创造信息。
+\end{itemize}
+
+下一个实验，我们换一种完全不同的思路：利用图像的空间结构，用卷积核扫描局部区域。
+
+\end{document}

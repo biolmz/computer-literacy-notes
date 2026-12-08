@@ -1,0 +1,228 @@
+\documentclass[11pt,openany,UTF8]{ctexbook}
+\input{preamble}
+\graphicspath{{../experiments/exp09/figures/}}
+\begin{document}
+
+\makecover{09}{迁移学习：\\借用 ImageNet 的眼睛}{用 400 张图/类，微调一个千万级参数的网络}{从零训练一个视觉模型需要海量数据。迁移学习换了个思路：拿一个已经在 ImageNet 上见过百万张图片的网络，冻结它的卷积层，只训练最后的分类头。本实验在 5 类 CIFAR 子集上完成这件事，并讨论小样本下的过拟合。}{预训练模型、特征提取、微调、BatchNormalization、小样本}{%
+\item 用 CIFAR-10 构造 5 类小数据集
+\item 冻结 MobileNetV2，只训练 6405 个参数
+\item 解冻最后 30 层做低学习率微调
+\item 分析小样本下迁移学习的收益与局限}
+
+\setcounter{chapter}{8}
+\chapter{迁移学习：借用 ImageNet 的眼睛}
+
+\section{站在别人的肩膀上}
+MobileNetV2 在 ImageNet 的 1000 类、上百万张图片上训练过。它的浅层卷积学会了边缘、颜色斑块，
+中层学会了纹理与部件，这些能力对“猫、狗、汽车、飞机、鸟”同样有用。我们不需要重新学一遍“什么是边缘”，
+只需要在它的特征之上加一个针对新任务的分类器。
+
+这正是\term{迁移学习}的核心：
+\begin{itemize}
+  \item \term{特征提取}：冻结预训练网络的全部权重，只训练新加的分类头；
+  \item \term{微调}：解冻网络末尾的若干层，用很小的学习率一起训练，让高层特征适应新数据。
+\end{itemize}
+
+\begin{goalbox}
+\begin{itemize}
+  \item 会准备 \code{flow_from_directory} 所需的目录结构；
+  \item 会用 \code{include_top=False} 去掉原分类头；
+  \item 理解冻结/解冻与学习率的关系；
+  \item 知道 BatchNormalization 在微调时为什么要保持冻结。
+\end{itemize}
+\end{goalbox}
+
+\section{实验文件}
+\begin{lstlisting}[style=shell]
+experiments/exp09/
+  exp09_transfer_learning.py
+  data/train/<类别>/*.jpg     <- 每类 400 张，96x96
+  data/test/<类别>/*.jpg      <- 每类 100 张
+  data/transfer_model.h5
+  figures/transfer_curves.png
+  figures/transfer_predictions.png
+  output.txt
+\end{lstlisting}
+
+首次运行会下载 CIFAR-10 并抽取 5 个类别（飞机、汽车、鸟、猫、狗），之后直接读取本地 JPG。
+将 $32\times32$ 的原图放大到 $96\times96$，是为了让 MobileNetV2 的多次下采样后仍保留足够空间尺寸。
+
+\section{动手实验}
+
+\step{Step 1：准备数据}
+\begin{lstlisting}[style=tfpy]
+src_ids = [0, 1, 2, 3, 5]          # CIFAR-10 中的五类
+for new_id, old_id in enumerate(src_ids):
+    for split, xs, ys, base in [("train", x_tr, y_tr, train_dir),
+                                ("test", x_te, y_te, test_dir)]:
+        ids = np.where(ys == old_id)[0][:400 if split == "train" else 100]
+        for k, i in enumerate(ids):
+            im = Image.fromarray(xs[i]).resize((96, 96), Image.BICUBIC)
+            im.save(base / CLASS_FOLDERS[new_id] / f"{split}_{new_id}_{k:03d}.jpg")
+\end{lstlisting}
+
+\begin{outputbox}
+  飞机: 训练 400 张，测试 100 张
+  汽车: 训练 400 张，测试 100 张
+  鸟  : 训练 400 张，测试 100 张
+  猫  : 训练 400 张，测试 100 张
+  狗  : 训练 400 张，测试 100 张
+训练图片总数: 2000  测试图片总数: 500
+类别顺序: {'airplane': 0, 'automobile': 1, 'bird': 2, 'cat': 3, 'dog': 4}
+\end{outputbox}
+
+\begin{notebox}[目录即标签]
+\code{flow_from_directory} 会按子目录名推断类别，并按字母顺序编号。
+所以文件夹名必须规范，且训练/测试的类别目录要完全一致。
+\end{notebox}
+
+\step{Step 2：加载预训练网络}
+\begin{lstlisting}[style=tfpy]
+base = tf.keras.applications.MobileNetV2(
+    input_shape=(96, 96, 3), include_top=False, weights="imagenet")
+base.trainable = False
+
+model = tf.keras.Sequential([
+    base,
+    tf.keras.layers.GlobalAveragePooling2D(),
+    tf.keras.layers.Dropout(0.2),
+    tf.keras.layers.Dense(5, activation="softmax"),
+])
+\end{lstlisting}
+
+\begin{outputbox}
+MobileNetV2 层数: 155
+可训练参数（基座）: 0
+Total params: 2,264,389
+Trainable params: 6,405
+Non-trainable params: 2,257,984
+\end{outputbox}
+
+注意参数分布：整个模型 226 万参数，真正参与训练的只有 6405 个——就是最后那个
+$1280\times5+5$ 的分类层。\code{GlobalAveragePooling2D} 把 $3\times3\times1280$ 的特征图压成 1280 维向量，
+既减少了参数，也降低了过拟合风险。
+
+\step{Step 3：只训练分类头}
+\begin{lstlisting}[style=tfpy]
+model.compile(optimizer=tf.keras.optimizers.Adam(1e-3),
+              loss="categorical_crossentropy", metrics=["accuracy"])
+h1 = model.fit(train_gen, validation_data=val_gen, epochs=8, verbose=0)
+\end{lstlisting}
+
+\begin{outputbox}
+epoch 0: loss = 1.1688  acc = 0.5540  val_acc = 0.6900
+epoch 1: loss = 0.6647  acc = 0.7585  val_acc = 0.7240
+epoch 2: loss = 0.5396  acc = 0.8010  val_acc = 0.7660
+epoch 3: loss = 0.5076  acc = 0.8125  val_acc = 0.7900
+epoch 4: loss = 0.4700  acc = 0.8195  val_acc = 0.7600
+epoch 5: loss = 0.4225  acc = 0.8430  val_acc = 0.7840
+epoch 6: loss = 0.3925  acc = 0.8515  val_acc = 0.7600
+epoch 7: loss = 0.3844  acc = 0.8620  val_acc = 0.7600
+冻结训练后测试准确率: 0.76
+\end{outputbox}
+
+第 3 个 epoch 验证准确率到达峰值 79.0\%，之后训练准确率还在涨，验证准确率却回落——
+只用了 400 张图/类，容量 1280 维的特征对这么小的数据集来说仍然太“宽”了。
+
+\step{Step 4：微调最后 30 层}
+\begin{lstlisting}[style=tfpy]
+base.trainable = True
+for layer in base.layers[:-30]:
+    layer.trainable = False
+for layer in base.layers:
+    if isinstance(layer, tf.keras.layers.BatchNormalization):
+        layer.trainable = False      # 关键：BN 层保持冻结
+
+model.compile(optimizer=tf.keras.optimizers.Adam(1e-5),
+              loss="categorical_crossentropy", metrics=["accuracy"])
+h2 = model.fit(train_gen, validation_data=val_gen, epochs=4, verbose=0)
+\end{lstlisting}
+
+\begin{outputbox}
+解冻层数: 30
+finetune epoch 0: loss = 0.3580  acc = 0.8665  val_acc = 0.7580
+finetune epoch 1: loss = 0.3098  acc = 0.8925  val_acc = 0.7700
+finetune epoch 2: loss = 0.2864  acc = 0.8940  val_acc = 0.7680
+finetune epoch 3: loss = 0.2647  acc = 0.9100  val_acc = 0.7700
+微调后测试准确率: 0.77
+提升: 1.00 个百分点
+\end{outputbox}
+
+微调只收回了 1 个百分点，没有超过冻结阶段的峰值 79.0\%。
+
+\begin{notebox}[为什么 BN 层必须冻结]
+BatchNormalization 在训练时会用当前批次重新估计均值与方差。微调阶段批次只有 32 张图，
+统计量噪声很大；一旦让它更新，原本稳定的特征分布会被打乱，验证指标往往骤降。
+实践中要么冻结 BN，要么把批量调大。
+\end{notebox}
+
+\step{Step 5：看预测}
+\begin{lstlisting}[style=tfpy]
+for c, folder in enumerate(CLASS_FOLDERS):
+    for p in sorted((test_dir / folder).glob("*.jpg"))[:2]:
+        picked.append((str(p), c))
+probs = model.predict(preprocess(display))
+\end{lstlisting}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.98\textwidth]{transfer_predictions.png}
+\caption{每个类别 2 张测试图：绿色为正确，橙色为错误}
+\end{figure}
+
+10 张示例里 8 张判断正确。错误的两张都发生在“狗”这一类：一张被判成猫（置信度仅 0.36），
+另一张在低分辨率下确实与猫的轮廓接近。这类混淆在 CIFAR 的猫狗之间非常典型。
+
+\section{结果分析}
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.96\textwidth]{transfer_curves.png}
+\caption{冻结训练 8 轮 + 微调 4 轮：训练与验证曲线}
+\end{figure}
+
+曲线把问题暴露得很清楚：
+\begin{itemize}
+  \item 冻结阶段：训练准确率从 55\% 升到 86\%，验证准确率在第 3 轮见顶 79\% 后回落，差距逐渐拉大；
+  \item 微调阶段：训练准确率继续升到 91\%，验证准确率只在 77\% 附近小幅波动。
+\end{itemize}
+
+结论不是“迁移学习没用”，而是\term{小样本 + 大特征 = 容易过拟合}。在只有 2000 张训练图的情况下，
+79\% 的峰值已经远高于随机猜测的 20\%。若把每类样本增加到 2000 张，或加入更强的数据增强，
+准确率通常能再上一个台阶；反过来，如果数据极少，应该冻结全部卷积层，甚至只做线性分类。
+
+\begin{notebox}[迁移学习的经验法则]
+数据量少且与预训练数据相似：冻结全部卷积层，只训练分类头；
+数据量中等：解冻最后几层，用 $10^{-5}$ 量级的学习率微调；
+数据量大且差异大：解冻更多层，甚至从头训练。
+学习率永远是微调阶段最敏感的超参数。
+\end{notebox}
+
+\section{常见错误与排查}
+\begin{warnbox}
+\begin{enumerate}
+  \item \textbf{微调学习率过大。} 用 $10^{-3}$ 微调会瞬间破坏预训练权重，验证指标断崖式下跌。
+  \item \textbf{忘记 \code{include_top=False}。} 保留原 1000 类分类头会带来大量无用参数。
+  \item \textbf{预处理不一致。} MobileNetV2 要求输入缩放到 $[-1,1]$，必须调用
+        \code{mobilenet_v2.preprocess_input}。
+  \item \textbf{解冻后忘记重新 \code{compile}。} 修改 \code{trainable} 后必须重新编译，优化器才会纳入新参数。
+\end{enumerate}
+\end{warnbox}
+
+\section{练习}
+\begin{enumerate}
+  \item 把每类训练图从 400 张增加到 800 张，重新训练，比较冻结阶段峰值。
+  \item 分别解冻最后 10、30、60 层，固定学习率 $10^{-5}$，记录验证准确率。
+  \item 去掉微调阶段的 BN 冻结，观察验证曲线如何变化。
+  \item 用 \code{ImageDataGenerator} 增加更强的增强（旋转 20°、剪切、通道偏移），比较效果。
+  \item 换用 \code{MobileNetV2(alpha=0.35)}，比较参数量、体积与准确率。
+\end{enumerate}
+
+\section{小结}
+\begin{itemize}
+  \item 迁移学习复用预训练特征，大幅降低数据与算力需求；
+  \item 冻结基座时只训练分类头，参数量可以减少三个数量级；
+  \item 微调要用极小学习率，并冻结 BN 层；
+  \item 小样本下过拟合仍然存在，数据量往往比模型技巧更关键。
+\end{itemize}
+
+下一个实验换一种数据类型：不再是一张张独立的图片，而是一条随时间变化的序列。
+
+\end{document}
